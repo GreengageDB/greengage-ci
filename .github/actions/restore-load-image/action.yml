@@ -25,15 +25,12 @@ runs:
   steps:
     - name: Determine Greengage Image name
       shell: bash
-      env:
-        SAVE_TAR: ${{ inputs.save_tar }}
-        RESTORE_LOAD_IMAGE: ghcr.io/${{ github.repository }}/ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}:${{ github.sha }}
-      run: echo "RESTORE_LOAD_IMAGE=${RESTORE_LOAD_IMAGE,,}" >> $GITHUB_ENV
+      run: |
+        RESTORE_LOAD_IMAGE=ghcr.io/${{ github.repository }}/ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}:${{ github.sha }}
+        echo -en "SAVE_TAR=${{ inputs.save_tar }}\nRESTORE_LOAD_IMAGE=${RESTORE_LOAD_IMAGE,,}\n" >> $GITHUB_ENV
 
     - name: Try pull from GHCR
       shell: bash
-      env:
-        SAVE_TAR: ${{ inputs.save_tar }}
       continue-on-error: true
       id: pull
       run: |
@@ -50,8 +47,6 @@ runs:
     - name: Load SHA image
       if: steps.pull.outcome == 'failure'
       shell: bash
-      env:
-        SAVE_TAR: ${{ inputs.save_tar }}
       run: |
         docker load < ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_${{ github.sha }}.tar
         [ -z "$SAVE_TAR" ] && rm -f ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_${{ github.sha }}.tar || true
