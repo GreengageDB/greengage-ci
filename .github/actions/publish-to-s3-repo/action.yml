@@ -152,6 +152,9 @@ runs:
         STORAGE_TYPE:          s3
         S3_PREFIX:             repositories/${{ inputs.s3_prefix }}
         PACKAGES:              ${{ steps.check.outputs.packages }}
+        REPOMANAGER_IMAGE:     ${{ inputs.repomanager_image }}
+        GHCR_LOGIN:            ${{ inputs.ghcr_login }}
+        GHCR_PASSWORD:         ${{ inputs.ghcr_password }}
       run: |
         set -euo pipefail
 
@@ -165,8 +168,8 @@ runs:
         EOF
         echo "AWS_CONFIG_FILE=$AWS_CONFIG_FILE" >> "$GITHUB_ENV"
 
-        echo "${{ inputs.ghcr_password }}" \
-          | docker login ghcr.io -u ${{ inputs.ghcr_login }} --password-stdin
+        echo "$GHCR_PASSWORD" \
+          | docker login ghcr.io -u "$GHCR_LOGIN" --password-stdin
 
         REPOMANAGER="docker run --rm \
           -u $(id -u):$(id -g) \
@@ -182,7 +185,7 @@ runs:
           -e APT_COMPONENT \
           -e STORAGE_TYPE \
           -e GNUPGHOME \
-          ${{ inputs.repomanager_image }}"
+          ${REPOMANAGER_IMAGE}"
 
         packages=()
         while IFS= read -r package; do
@@ -209,6 +212,7 @@ runs:
         AWS_SECRET_ACCESS_KEY: ${{ inputs.aws_secret_access_key }}
         APT_CODENAME:          ${{ inputs.apt_codename }}
         APT_COMPONENT:         ${{ inputs.apt_component }}
+        REPOMANAGER_IMAGE:     ${{ inputs.repomanager_image }}
         STORAGE_TYPE:          s3
         S3_PREFIX:             repositories/${{ inputs.s3_prefix }}
       run: |
@@ -228,7 +232,7 @@ runs:
           -e APT_COMPONENT \
           -e STORAGE_TYPE \
           -e GNUPGHOME \
-          ${{ inputs.repomanager_image }}"
+          ${REPOMANAGER_IMAGE}"
 
         if ! $REPOMANAGER rebuild "$S3_PREFIX"; then
           echo "::error::Failed to rebuild $S3_PREFIX repository metadata"
