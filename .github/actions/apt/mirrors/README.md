@@ -132,4 +132,6 @@ The workflow `.github/workflows/check-action-apt-mirrors.yml` tests the action.
 It runs when a pull request changes the action or the workflow.
 The workflow runs the action on a runner.
 Then it runs `apt-get update`.
+Then it removes the cloud mirror from `/etc/apt/apt-mirrors.txt` and runs `apt-get update` again.
+This checks the standard mirror names in `/etc/hosts`.
 The workflow fails if one of these steps fails.
