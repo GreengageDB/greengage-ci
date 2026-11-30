@@ -108,11 +108,11 @@ runs:
         done
 
     - name: Download artifact from CI run
-      id: download
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
         CI_RUN_ID: ${{ steps.wait.outputs.run_id }}
+        CI_WORKFLOW_URL: ${{ steps.wait.outputs.run_url }}
       run: |
         set -euo pipefail
 
@@ -120,35 +120,14 @@ runs:
 
         echo "Trying to download artifact '$ARTIFACT_NAME' from run $CI_RUN_ID..."
 
-        if gh run download "$CI_RUN_ID" \
+        if ! gh run download "$CI_RUN_ID" \
           --name "$ARTIFACT_NAME" \
           --dir "${{ inputs.artifact_prefix }}"; then
-          echo "source=artifact" >> "$GITHUB_OUTPUT"
-        else
-          echo "Artifact not found, will try cache fallback"
-          echo "source=cache" >> "$GITHUB_OUTPUT"
+          echo "ERROR: Cannot download artifact '$ARTIFACT_NAME' from run $CI_RUN_ID."
+          echo "No packages found for tag '$GITHUB_REF_NAME'"
+          echo "Please re-run the CI workflow: ${CI_WORKFLOW_URL:-unknown}"
+          exit 1
         fi
-
-    - name: Restore packages from cache (fallback)
-      if: steps.download.outputs.source == 'cache'
-      uses: actions/cache/restore@v5
-      id: cache-restore
-      with:
-        path: ${{ inputs.artifact_prefix }}
-        key:  ${{ inputs.artifact_prefix }}-${{ inputs.target_os }}${{ inputs.target_os_version }}-${{ github.sha }}
-
-    - name: Handle artifact and cache miss
-      if: |
-        steps.download.outputs.source == 'cache' &&
-        steps.cache-restore.outputs.cache-hit != 'true'
-      shell: bash
-      env:
-        CI_WORKFLOW_URL: ${{ steps.wait.outputs.run_url }}
-      run: |
-        echo "ERROR: Both artifact download and cache restore failed."
-        echo "No packages found for tag '${{ github.event.release.tag_name }}'"
-        echo "Please re-run the CI workflow: ${CI_WORKFLOW_URL:-unknown}"
-        exit 1
 
     - name: List downloaded files
       shell: bash

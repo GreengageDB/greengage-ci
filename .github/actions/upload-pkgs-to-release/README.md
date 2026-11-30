@@ -18,8 +18,8 @@ This composite GitHub Action orchestrates the package release process by coordin
 
 2. **Download Built Packages**
 
-   - **Primary**: downloads the artifact `{artifact_prefix}-{target_os}{target_os_version}` from the CI run using `gh run download`
-   - **Fallback**: if the artifact is not found, restores from GitHub Actions cache using key `{artifact_prefix}-{target_os}{target_os_version}-{commit_sha}` — preserves backward compatibility with workflows that do not yet produce artifacts
+   - Downloads the artifact `{artifact_prefix}-{target_os}{target_os_version}` from the CI run using `gh run download`
+   - Fails with a link to the CI run if the artifact is not found
 
 3. **Rename and Upload Packages**
 
@@ -104,7 +104,7 @@ Scenario                                           | Action                     
 -------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------
 Package building workflow not found within timeout | Exit with timeout error                          | Check workflow name/trigger conditions
 Package building workflow failed                   | Exit with failure details                        | Fix build issues and restart
-Artifact and cache both missing                    | Exit with error and link to CI run               | Re-run the CI workflow for the same tag
+Artifact missing in the CI run                     | Exit with error and link to CI run               | Re-run the CI workflow for the same tag
 
 ## Package Building Workflow Requirements
 
@@ -118,6 +118,5 @@ For this action to work correctly, the package building workflow must:
 ## Notes
 
 - **Artifact naming**: the artifact name must match `{artifact_prefix}-{target_os}{target_os_version}` exactly
-- **Cache fallback**: if the CI workflow saves packages to cache with key `{artifact_prefix}-{target_os}{target_os_version}-{sha}`, the action will use it as a fallback automatically
 - **Workflow Names**: ensure `workflow_for_waiting` matches the exact name of your package building workflow
 - **Permissions**: requires `GH_TOKEN` with `actions:read` and `contents:write` scopes
