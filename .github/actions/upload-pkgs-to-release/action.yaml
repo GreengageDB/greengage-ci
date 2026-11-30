@@ -46,6 +46,7 @@ runs:
         submodules: recursive
 
     - name: Wait for package generation workflow completion
+      id: wait
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
@@ -69,9 +70,11 @@ runs:
             --json conclusion,headSha,event,headBranch,url,status,databaseId \
             --jq '
               map(select(
-                .headSha == "'"${{ github.sha }}"'" and
+                .headSha == "${{ github.sha }}" and
                 .event == "push" and
-                .headBranch == "'"${{ github.event.release.tag_name }}"'"
+                # Tags are set by one trusted person.
+                # jactionlint ignore=template-injection
+                .headBranch == "${{ github.event.release.tag_name }}"
               )) | .[0]
             ')
 
@@ -87,8 +90,8 @@ runs:
           run_id=$(echo "$result" | jq -r '.databaseId')
 
           if [ "$status" = "completed" ] && [ "$conclusion" = "success" ]; then
-            echo "CI_WORKFLOW_URL=$run_url" >> "$GITHUB_ENV"
-            echo "CI_RUN_ID=$run_id"       >> "$GITHUB_ENV"
+            echo "run_url=$run_url" >> "$GITHUB_OUTPUT"
+            echo "run_id=$run_id"   >> "$GITHUB_OUTPUT"
             break
           fi
 
@@ -109,6 +112,7 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
+        CI_RUN_ID: ${{ steps.wait.outputs.run_id }}
       run: |
         set -euo pipefail
 
@@ -138,6 +142,8 @@ runs:
         steps.download.outputs.source == 'cache' &&
         steps.cache-restore.outputs.cache-hit != 'true'
       shell: bash
+      env:
+        CI_WORKFLOW_URL: ${{ steps.wait.outputs.run_url }}
       run: |
         echo "ERROR: Both artifact download and cache restore failed."
         echo "No packages found for tag '${{ github.event.release.tag_name }}'"
