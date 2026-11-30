@@ -1,0 +1,4 @@
+ignores:
+  - file: ".github/**"
+    rule: unpinned-uses
+    reason: Pinning to a commit SHA is not required in this repository.
