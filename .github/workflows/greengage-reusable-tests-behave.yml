@@ -125,34 +125,12 @@ jobs:
       - name: Set up Docker Compose
         uses: docker/setup-compose-action@v2
 
-      - name: Fetch SQL dump for ${{ matrix.feature }}
+      - name: Fetch SQL dump
         if: matrix.feature == 'gpexpand'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          artifact_name="sqldump_ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.version == '6' && '24.04' || '' }}"
-          artifact_archive_name="${{ inputs.target_os }}${{ inputs.version == '6' && '24.04' || '' }}_postgres_sqldump.tar"
-
-          run_ids=$(gh run list --workflow "Greengage SQL Dump" \
-            --limit 100 \
-            --json conclusion,status,databaseId \
-            --jq 'map(select(.status=="completed" and .conclusion=="success")) | .[].databaseId')
-
-          for run_id in $run_ids; do
-            if gh run download "$run_id" --name "$artifact_name" 2>/dev/null ; then
-              echo "SQL Dump $artifact_name found at $run_id finished workflow"
-              break
-            fi
-          done
-
-          if tar -xf $artifact_archive_name 2>/dev/null ; then
-            rm -f $artifact_archive_name
-            echo "SQL Dump $artifact_archive_name sucessfully unpacked and removed"
-          else
-            echo "::error::Artifact '$artifact_name' not found in any completed workflow run"
-            exit 1
-          fi
+        uses: greengagedb/greengage-ci/.github/actions/sql-dump/fetch@v66
+        with:
+          version: ${{ inputs.version }}
+          target_os: ${{ inputs.target_os }}
 
       - name: Run Behave feature ${{ matrix.feature }}
         timeout-minutes: ${{ inputs.timeout }}

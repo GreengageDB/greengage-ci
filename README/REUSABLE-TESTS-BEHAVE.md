@@ -4,7 +4,7 @@ This workflow runs Behave test suites for the Greengage project in a containeriz
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-behave.yml@v64`
+- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-behave.yml@v66`
 
 ## Purpose
 
@@ -12,7 +12,7 @@ The workflow executes Behave tests using a Docker image built for the given Gree
 
 > **Note**: Features tagged with `@skip` on the `Feature:` line are detected during matrix generation and excluded from the run matrix. Skipped features are listed in the Job Summary of the `generate-matrix` step, making it immediately visible which tests are disabled.
 
-For the `gpexpand` feature, the workflow attempts to fetch a SQL dump artifact from a previous "Greengage SQL Dump" workflow run before executing tests. If the artifact is unavailable, the download step is allowed to fail — the failure will surface in the `gpexpand` test run itself.
+For the `gpexpand` feature, the workflow fetches a SQL dump artifact before executing tests. It uses the `sql-dump/fetch` action to take the dump from the most recent successful "Greengage SQL Dump" run of `GreengageDB/greengage` that has the artifact. The workflow selects the dump by `version` and `target_os`. The OS version of the dump is always 24.04. If the artifact is unavailable, the fetch step fails and the `gpexpand` job stops before the tests start.
 
 The workflow generates test artifacts (e.g., Allure reports, logs) and uploads them to GitHub Actions artifacts, with a final aggregated Allure report generated in the `collect-results` job.
 
@@ -60,7 +60,7 @@ To integrate this workflow into your pipeline:
 - **Docker Image**: Ensure a Docker image exists in GHCR matching the format `ghcr.io/<repo>/ggdb<version>_<target_os><target_os_version>:<full-sha>`.
 - **Repository Access**: The workflow checks out the repository specified in `github.repository`.
 - **Artifacts**: The workflow uploads artifacts (e.g., `allure-results`, `logs`, `logs_cdw`, `logs_sdw1`) and a final aggregated Allure report.
-- **SQL Dump**: For the `gpexpand` feature, a SQL dump artifact from a previous "Greengage SQL Dump" workflow run is expected. If unavailable, the test run itself will fail.
+- **SQL Dump**: For the `gpexpand` feature, the artifact `sqldump_ggdb<version>_<target_os>24.04` from a successful "Greengage SQL Dump" run of `GreengageDB/greengage` is required. If it is unavailable, the `gpexpand` job fails at the fetch step.
 
 ## Examples
 
@@ -73,7 +73,7 @@ To integrate this workflow into your pipeline:
         contents: read
         packages: read
         actions: write
-      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-behave.yml@v64
+      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-behave.yml@v66
       with:
         version: 7
         target_os: ubuntu
@@ -98,7 +98,7 @@ To integrate this workflow into your pipeline:
         contents: read
         packages: read
         actions: write
-      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-behave.yml@v64
+      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-behave.yml@v66
       with:
         version: 6
         target_os: ${{ matrix.target_os }}
@@ -112,7 +112,7 @@ To integrate this workflow into your pipeline:
 - The Docker image is expected to be tagged with the full commit SHA (e.g., `ghcr.io/<owner>/<repo>/ggdb6_ubuntu:<full-sha>`).
 - Test features are dynamically discovered from `gpMgmt/test/behave/mgmt_utils` — each `.feature` file is executed as a separate matrix job.
 - Features tagged with `@skip` on the `Feature:` line are detected during matrix generation and excluded from the run matrix — skipped features are listed in the Job Summary of the `generate-matrix` step, providing accurate test observability.
-- For the `gpexpand` feature, the SQL dump download is allowed to fail without breaking the workflow — a missing dump will cause the `gpexpand` test job itself to fail.
+- For the `gpexpand` feature, a missing SQL dump fails the `gpexpand` job at the fetch step. The step is not allowed to fail.
 - Artifacts are uploaded with names like `behave_<feature>_ggdb<version>_<target_os><target_os_version>_results`, and a final aggregated report is named `behave_all_ggdb<version>_<target_os><target_os_version>`.
 - Ensure the Behave test environment is configured correctly in the repository (e.g., `ci/docker-compose.yaml`, `ci/.env`).
 
