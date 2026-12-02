@@ -30,6 +30,14 @@ on:
         required: false
         type: boolean
         default: false
+      timeout:
+        description: |
+          Package timeout in minutes (int, 1–360).
+          Normal: 8-15.
+          Acceptable: 20.
+        required: false
+        type: number
+        default: 30
     secrets:
       ghcr_token:
         description: 'GitHub token for GHCR access'
@@ -46,6 +54,7 @@ jobs:
   build-package:
     name: Build package
     runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.timeout }}
     steps:
       - name: Login to GHCR
         uses: docker/login-action@v4
