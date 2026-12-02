@@ -30,7 +30,6 @@ The repository provides the following reusable workflows:
   built target image (Ubuntu only).
 - `package`: Builds Debian packages and tests deployment (version 6.x only).
 - `upload`: Retags and uploads GGDB images to GHCR and DockerHub.
-- `cleanup`: **(WIP)** Deletes branch images from GHCR. Not in use.
 
 ### Algorithm Overview
 
@@ -122,12 +121,6 @@ The repository provides the following reusable workflows:
       - For tagged push: Uses git tag (e.g., `6.28.0`).
       - For branch push: Uses `latest` (GHCR) or `testing` (DockerHub).
     - Pushes to GHCR and optionally to DockerHub.
-    - Uses inputs: `version`, `target_os`, `target_os_version`.
-
-12. **`cleanup`** **(WIP — not in use)**:
-
-    - Deletes branch-related images from GHCR on branch deletion.
-    - Uses crane and GitHub API for tag removal.
     - Uses inputs: `version`, `target_os`, `target_os_version`.
 
 ## Usage
@@ -260,8 +253,6 @@ Both versions share these patterns:
   `ic_gpdb.bash`, `ic_gpdb_resgroup_v2.bash`, `unit_tests_gporca.bash`).
 - Artifacts are uploaded with names like
   `<job>_ggdb<version>_<target_os><target_os_version>_<suffix>`.
-- The `cleanup` workflow should be triggered on branch deletion to remove
-  related Docker images from GHCR.
 
 ## Additional Documentation
 
