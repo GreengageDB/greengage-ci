@@ -22,9 +22,9 @@ on:
         required: false
         type: string
         default: ''
-      timeout:
+      job_timeout:
         description: |
-          Build timeout in minutes (int, 1–360).
+          Job timeout in minutes (int, 1–360).
           Normal: 15–20.
           Acceptable: 30.
         required: false
@@ -38,7 +38,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.timeout }}
+    timeout-minutes: ${{ inputs.job_timeout }}
     permissions:
       contents: read  # Explicit for default behavior
       packages: write # Required to push to GHCR

@@ -30,9 +30,9 @@ on:
         required: false
         type: boolean
         default: false
-      timeout:
+      job_timeout:
         description: |
-          Package timeout in minutes (int, 1–360).
+          Job timeout in minutes (int, 1–360).
           Normal: 8-15.
           Acceptable: 20.
         required: false
@@ -54,7 +54,7 @@ jobs:
   build-package:
     name: Build package
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.timeout }}
+    timeout-minutes: ${{ inputs.job_timeout }}
     steps:
       - name: Login to GHCR
         uses: docker/login-action@v4

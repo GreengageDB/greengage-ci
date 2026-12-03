@@ -30,7 +30,7 @@ jobs:
   create-sql-dump-regression:
     name: Create SQL Dump
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 180 # Normal 120-140.
     if: |
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.conclusion == 'success' &&
@@ -105,6 +105,7 @@ jobs:
   verify-dumps-created:
     name: Verify SQL Dump
     runs-on: ubuntu-24.04
+    timeout-minutes: 1
     needs: create-sql-dump-regression
     if: needs.create-sql-dump-regression.result != 'skipped'
     steps:

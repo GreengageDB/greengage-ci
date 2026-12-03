@@ -63,6 +63,7 @@ jobs:
           extensions:       deb ddeb
           artifact_prefix:  deb-packages-pxf6
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     permissions:
       contents: write
       actions: read
