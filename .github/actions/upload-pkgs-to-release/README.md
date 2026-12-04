@@ -34,7 +34,7 @@ Name                   | Required | Default        | Description
 ---------------------- | -------- | -------------- | ----------------------------------------------------------------
 `target_os`            | **yes**  |                | Target OS (e.g. `ubuntu`)
 `target_os_version`    | **yes**  |                | Target OS version (e.g. `22.04`, `24.04`)
-`artifact_prefix`      | **yes**  |                | Artifact name prefix. Full name: `{prefix}-{target_os}{target_os_version}`. Also used as the local download directory.
+`artifact_prefix`      | **yes**  |                | Artifact name prefix. Full name: `{prefix}-{target_os}{target_os_version}`
 `extensions`           | no       | `deb ddeb rpm` | Space-separated list of package file extensions to upload
 `clobber`              | no       | empty          | Set to `true` to overwrite existing release assets
 `ci_wait_timeout`      | no       | `14400`        | Timeout in seconds to wait for CI workflow (4 hours)

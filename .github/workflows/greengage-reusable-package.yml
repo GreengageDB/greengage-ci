@@ -21,7 +21,6 @@ on:
           Artifact name prefix. The full artifact name is constructed as
           {artifact_prefix}-{target_os}{target_os_version}
           (e.g. 'deb-packages-greengage6' -> 'deb-packages-greengage6-ubuntu22.04').
-          Also used as the local directory for downloaded packages.
         required: false
         type: string
         default: 'Package'
@@ -75,7 +74,7 @@ jobs:
           BUILDER: ghcr.io/${{ github.repository }}/ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}
         run: |
           docker run --rm \
-            -v ./${{ inputs.artifact_prefix }}:/home/gpadmin/gpdb_src/Package \
+            -v ./artifact-dir:/home/gpadmin/gpdb_src/Package \
             -e BUILDNUMBER=${{ github.run_number }} \
             -e SKIP_UNITTESTS=1 \
             "${BUILDER,,}":${{ github.sha }} \
@@ -84,7 +83,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.artifact_prefix }}-${{ inputs.target_os }}${{ inputs.target_os_version || '22.04' }}
-          path: ${{ inputs.artifact_prefix }}
+          path: artifact-dir
 
       - name: Test installation (deb) in Ubuntu
         if: inputs.test_install && inputs.target_os == 'ubuntu'
