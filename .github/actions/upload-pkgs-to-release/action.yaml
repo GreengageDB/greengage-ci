@@ -14,7 +14,6 @@ inputs:
       Artifact name prefix. The full artifact name is constructed as
       {artifact_prefix}-{target_os}{target_os_version}
       (e.g. 'deb-packages-pxf6' -> 'deb-packages-pxf6-ubuntu22.04').
-      Also used as the local directory for downloaded packages.
     required: true
   extensions:
     description: 'Space-separated list of package file extensions'
@@ -46,12 +45,14 @@ runs:
         submodules: recursive
 
     - name: Wait for package generation workflow completion
+      id: wait
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
         MAX_WAIT_SECONDS: ${{ inputs.ci_wait_timeout }}
         POLL_INTERVAL: ${{ inputs.ci_poll_interval }}
         WORKFLOW: ${{ inputs.workflow_for_waiting }}
+        TAG_NAME: ${{ github.event.release.tag_name }}
       run: |
         set -euo pipefail
         start_time=$(date +%s)
@@ -67,13 +68,13 @@ runs:
 
           result=$(gh run list --workflow "$WORKFLOW" --limit 100 \
             --json conclusion,headSha,event,headBranch,url,status,databaseId \
-            --jq '
+            --jq "
               map(select(
-                .headSha == "'"${{ github.sha }}"'" and
-                .event == "push" and
-                .headBranch == "'"${{ github.event.release.tag_name }}"'"
+                .headSha == \"${{ github.sha }}\" and
+                .event == \"push\" and
+                .headBranch == \"$TAG_NAME\"
               )) | .[0]
-            ')
+            ")
 
           if [ -z "$result" ] || [ "$result" = "null" ]; then
             echo "CI workflow not found yet. Waiting... (${remaining}s remaining)"
@@ -87,8 +88,8 @@ runs:
           run_id=$(echo "$result" | jq -r '.databaseId')
 
           if [ "$status" = "completed" ] && [ "$conclusion" = "success" ]; then
-            echo "CI_WORKFLOW_URL=$run_url" >> "$GITHUB_ENV"
-            echo "CI_RUN_ID=$run_id"       >> "$GITHUB_ENV"
+            echo "run_url=$run_url" >> "$GITHUB_OUTPUT"
+            echo "run_id=$run_id"   >> "$GITHUB_OUTPUT"
             break
           fi
 
@@ -105,48 +106,29 @@ runs:
         done
 
     - name: Download artifact from CI run
-      id: download
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
+        CI_RUN_ID: ${{ steps.wait.outputs.run_id }}
+        CI_WORKFLOW_URL: ${{ steps.wait.outputs.run_url }}
+        ARTIFACT_NAME: ${{ inputs.artifact_prefix }}-${{ inputs.target_os }}${{ inputs.target_os_version }}
       run: |
         set -euo pipefail
-
-        ARTIFACT_NAME="${{ inputs.artifact_prefix }}-${{ inputs.target_os }}${{ inputs.target_os_version }}"
-
         echo "Trying to download artifact '$ARTIFACT_NAME' from run $CI_RUN_ID..."
 
-        if gh run download "$CI_RUN_ID" \
+        if ! gh run download "$CI_RUN_ID" \
           --name "$ARTIFACT_NAME" \
-          --dir "${{ inputs.artifact_prefix }}"; then
-          echo "source=artifact" >> "$GITHUB_OUTPUT"
-        else
-          echo "Artifact not found, will try cache fallback"
-          echo "source=cache" >> "$GITHUB_OUTPUT"
+          --dir artifact-dir; then
+          echo "ERROR: Cannot download artifact '$ARTIFACT_NAME' from run $CI_RUN_ID."
+          echo "No packages found for tag '$GITHUB_REF_NAME'"
+          echo "Please re-run the CI workflow: ${CI_WORKFLOW_URL:-unknown}"
+          exit 1
         fi
 
-    - name: Restore packages from cache (fallback)
-      if: steps.download.outputs.source == 'cache'
-      uses: actions/cache/restore@v5
-      id: cache-restore
-      with:
-        path: ${{ inputs.artifact_prefix }}
-        key:  ${{ inputs.artifact_prefix }}-${{ inputs.target_os }}${{ inputs.target_os_version }}-${{ github.sha }}
-
-    - name: Handle artifact and cache miss
-      if: |
-        steps.download.outputs.source == 'cache' &&
-        steps.cache-restore.outputs.cache-hit != 'true'
-      shell: bash
-      run: |
-        echo "ERROR: Both artifact download and cache restore failed."
-        echo "No packages found for tag '${{ github.event.release.tag_name }}'"
-        echo "Please re-run the CI workflow: ${CI_WORKFLOW_URL:-unknown}"
-        exit 1
-
     - name: List downloaded files
+      if: ${{ runner.debug == '1' }}
       shell: bash
-      run: find "${{ inputs.artifact_prefix }}" -type f
+      run: find artifact-dir -type f
 
     - name: Upload packages
       shell: bash
@@ -154,23 +136,24 @@ runs:
         GH_TOKEN: ${{ github.token }}
         RELEASE_NAME: ${{ github.ref_name }}
         REVISION: ${{ inputs.target_os }}${{ inputs.target_os_version }}
+        EXTENSIONS: ${{ inputs.extensions }}
       run: |
         set -euo pipefail
         shopt -s nullglob
 
         not_uploaded=''
-        for ext in ${{ inputs.extensions }}; do
-          files=("${{ inputs.artifact_prefix }}"/*.$ext)
+        for ext in $EXTENSIONS ; do
+          files=(artifact-dir/*."$ext")
           if [ ${#files[@]} -eq 0 ]; then
             echo "No *.$ext files found, skipping"
             continue
           fi
 
           for f in "${files[@]}"; do
-            base="${f%.$ext}"
+            base="${f%."$ext"}"
             arch="${base##*_}"
-            mv "${base%_$arch}"{,~${REVISION}}"_${arch}.${ext}"
-            f="${base%_$arch}~${REVISION}_${arch}.${ext}"
+            mv "${base%_"$arch"}"{,"~${REVISION}"}"_${arch}.${ext}"
+            f="${base%_"$arch"}~${REVISION}_${arch}.${ext}"
 
             echo "Uploading $f"
             gh release upload "$RELEASE_NAME" "$f" \

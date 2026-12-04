@@ -23,7 +23,7 @@ on:
         required: false
         type: string
         default: ''
-      timeout:
+      test_timeout:
         description: |
           Test timeout in minutes (int, 1–360).
           Normal: 14–20.
@@ -31,6 +31,12 @@ on:
         required: false
         type: number
         default: 45
+      job_timeout:
+        description: |
+          Job timeout in minutes (test_timeout + 20 recommended).
+        required: false
+        type: number
+        default: 65
     secrets:
       ghcr_token:
         description: 'GitHub token for GHCR access'
@@ -39,6 +45,7 @@ on:
 jobs:
   optimizer:
     runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.job_timeout }}
     strategy:
       fail-fast: false
       matrix:
@@ -63,7 +70,6 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt install -y qemu-kvm qemu-utils cloud-image-utils libguestfs-tools openssh-client
 
       - name: Download Ubuntu cloud image
-        if: steps.cache-qemu.outputs.cache-hit != 'true'
         run: |
           set -eux
           wget -q -O ubuntu-22.04.img \
@@ -236,7 +242,7 @@ jobs:
           exit $EXIT_CODE
 
       - name: Run resgorup tests
-        timeout-minutes: ${{ inputs.timeout }}
+        timeout-minutes: ${{ inputs.test_timeout }}
         run: |
           ${SSH_COMMAND} "cd /home/gpadmin \
                           && export \$(cat .env.tests | xargs) \

@@ -21,7 +21,7 @@ on:
         description: 'Minimum coverage percentage required (e.g., 75)'
         required: true
         type: number
-      timeout:
+      job_timeout:
         description: |
           Job timeout in minutes (int, 1–360).
           Normal: 1–2.
@@ -37,7 +37,7 @@ on:
 jobs:
   coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.timeout }}
+    timeout-minutes: ${{ inputs.job_timeout }}
     permissions:
       contents: read
       packages: read

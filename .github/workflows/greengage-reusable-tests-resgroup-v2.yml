@@ -18,7 +18,7 @@ on:
         required: false
         type: string
         default: ''
-      timeout:
+      test_timeout:
         description: |
           Test timeout in minutes (int, 1–360).
           Normal: 13–16.
@@ -26,6 +26,12 @@ on:
         required: false
         type: number
         default: 30
+      job_timeout:
+        description: |
+          Job timeout in minutes (test_timeout + 10 recommended).
+        required: false
+        type: number
+        default: 40
     secrets:
       ghcr_token:
         description: 'GitHub token for GHCR access'
@@ -34,6 +40,7 @@ on:
 jobs:
   optimizer:  # Resource group v2 isolation tests (installcheck-resgroup-v2)
     runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.job_timeout }}
     strategy:
       fail-fast: false
       matrix:
@@ -57,7 +64,7 @@ jobs:
           target_os_version: ${{ inputs.target_os_version }}
 
       - name: Run resource group v2 tests (optimizer '${{ matrix.optimizer }}')
-        timeout-minutes: ${{ inputs.timeout }}
+        timeout-minutes: ${{ inputs.test_timeout }}
         env:
           TEST_OS: ${{ inputs.target_os }}
           OPTIMIZER: ${{ matrix.optimizer == 'orca' && 'on' || 'off' }}

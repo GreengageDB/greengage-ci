@@ -1,0 +1,7 @@
+ignores:
+  - file: ".github/**"
+    rule: unpinned-uses
+    reason: Pinning to a commit SHA is not required in this repository.
+  - file: ".github/actions/restore-load-image/action.yml"
+    rule: github-env
+    reason: Our own workflows set the inputs, not outsiders.

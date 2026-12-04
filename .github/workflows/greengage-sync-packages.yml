@@ -39,6 +39,7 @@ jobs:
   collect-releases:
     name: Collect releases
     runs-on: ubuntu-24.04
+    timeout-minutes: 1
     outputs:
       matrix: ${{ steps.scan.outputs.matrix }}
     steps:
@@ -152,11 +153,12 @@ jobs:
     name: Publish ${{ matrix.source_repo }} ${{ matrix.tag }} (${{ matrix.s3_prefix }})
     needs: collect-releases
     if: needs.collect-releases.outputs.matrix != '{"include":[]}'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     strategy:
       matrix: ${{ fromJson(needs.collect-releases.outputs.matrix) }}
       fail-fast: false
       max-parallel: 1
-    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v7

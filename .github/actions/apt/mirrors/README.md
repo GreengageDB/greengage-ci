@@ -32,6 +32,7 @@ The action was tested on GitHub-hosted runners on AWS and Azure.
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: APT Mirrors
         uses: GreengageDB/greengage-ci/.github/actions/apt/mirrors@<ref>

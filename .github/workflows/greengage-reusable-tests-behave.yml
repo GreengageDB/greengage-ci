@@ -27,7 +27,7 @@ on:
         required: false
         type: string
         default: ''
-      timeout:
+      test_timeout:
         description: |
           Test timeout in minutes (int, 1–360).
           Normal: 45–55.
@@ -35,6 +35,12 @@ on:
         required: false
         type: number
         default: 70
+      job_timeout:
+        description: |
+          Job timeout in minutes (test_timeout + 10 recommended).
+        required: false
+        type: number
+        default: 80
     secrets:
       ghcr_token:
         description: 'GitHub token for GHCR access'
@@ -43,6 +49,7 @@ on:
 jobs:
   generate-matrix:
     runs-on: ubuntu-24.04
+    timeout-minutes: 1
     outputs:
       run_matrix: ${{ steps.set-matrix.outputs.run_matrix }}
     steps:
@@ -93,6 +100,7 @@ jobs:
   behave:
     needs: generate-matrix
     runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.job_timeout }}
     strategy:
       fail-fast: false
       matrix:
@@ -133,7 +141,7 @@ jobs:
           target_os: ${{ inputs.target_os }}
 
       - name: Run Behave feature ${{ matrix.feature }}
-        timeout-minutes: ${{ inputs.timeout }}
+        timeout-minutes: ${{ inputs.test_timeout }}
         env:
           IMAGE: ghcr.io/${{ github.repository }}/ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}:${{ github.sha }}
         run: |
@@ -166,6 +174,7 @@ jobs:
     needs: behave
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 3
     permissions:
       contents: read  # Explicit for default behavior
       packages: read  # Explicit for GHCR access clarity

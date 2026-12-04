@@ -21,7 +21,6 @@ on:
           Artifact name prefix. The full artifact name is constructed as
           {artifact_prefix}-{target_os}{target_os_version}
           (e.g. 'deb-packages-greengage6' -> 'deb-packages-greengage6-ubuntu22.04').
-          Also used as the local directory for downloaded packages.
         required: false
         type: string
         default: 'Package'
@@ -30,6 +29,14 @@ on:
         required: false
         type: boolean
         default: false
+      job_timeout:
+        description: |
+          Job timeout in minutes (int, 1–360).
+          Normal: 8-15.
+          Acceptable: 20.
+        required: false
+        type: number
+        default: 30
     secrets:
       ghcr_token:
         description: 'GitHub token for GHCR access'
@@ -46,6 +53,7 @@ jobs:
   build-package:
     name: Build package
     runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.job_timeout }}
     steps:
       - name: Login to GHCR
         uses: docker/login-action@v4
@@ -66,7 +74,7 @@ jobs:
           BUILDER: ghcr.io/${{ github.repository }}/ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}
         run: |
           docker run --rm \
-            -v ./${{ inputs.artifact_prefix }}:/home/gpadmin/gpdb_src/Package \
+            -v ./artifact-dir:/home/gpadmin/gpdb_src/Package \
             -e BUILDNUMBER=${{ github.run_number }} \
             -e SKIP_UNITTESTS=1 \
             "${BUILDER,,}":${{ github.sha }} \
@@ -75,7 +83,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.artifact_prefix }}-${{ inputs.target_os }}${{ inputs.target_os_version || '22.04' }}
-          path: ${{ inputs.artifact_prefix }}
+          path: artifact-dir
 
       - name: Test installation (deb) in Ubuntu
         if: inputs.test_install && inputs.target_os == 'ubuntu'
