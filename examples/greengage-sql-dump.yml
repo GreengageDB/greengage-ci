@@ -51,7 +51,7 @@ jobs:
           commit_title="${RUN_HEAD_COMMIT_MESSAGE%%$'\n'*}"
           commit_title="${commit_title//|/\\|}"
           echo "::notice::Branch: ${RUN_HEAD_BRANCH} | Commit: ${commit_title} https://github.com/${{ github.repository }}/commit/${RUN_HEAD_SHA}"
-          cat >> $GITHUB_STEP_SUMMARY << EOF
+          cat >> "$GITHUB_STEP_SUMMARY" << EOF
           ## Trigger Information
           | Field          | Value |
           |----------------|-------|
@@ -94,7 +94,7 @@ jobs:
       - name: Report artifact info
         if: steps.image-pull.outcome == 'success'
         run: |
-          cat >> $GITHUB_STEP_SUMMARY << EOF
+          cat >> "$GITHUB_STEP_SUMMARY" << EOF
           ## SQL Dump Creation Report
           | Field         | Value |
           |---------------|-------|
