@@ -158,7 +158,8 @@ runs:
       run: |
         set -euo pipefail
 
-        export AWS_CONFIG_FILE=$(pwd)/aws-config
+        AWS_CONFIG_FILE=$(pwd)/aws-config
+        export AWS_CONFIG_FILE
         cat > "$AWS_CONFIG_FILE" << 'EOF'
         [default]
         s3 =
