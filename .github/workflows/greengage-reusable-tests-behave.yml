@@ -67,17 +67,17 @@ jobs:
           behave_tests_dir="gpMgmt/test/behave/mgmt_utils"
           features=$(for f in "$behave_tests_dir"/*.feature; do basename "$f" .feature; done)
 
-          run_array=$(echo "$features" | while IFS= read -r f; do
+          run_array=$(while IFS= read -r f; do
             if ! grep -qE '^@.*\bskip\b' "$behave_tests_dir/$f.feature" 2>/dev/null; then
               echo "\"$f\""
             fi
-          done | jq -s -c '.')
+          done <<<"$features" | jq -s -c '.')
 
-          skip_array=$(echo "$features" | while IFS= read -r f; do
+          skip_array=$(while IFS= read -r f; do
             if grep -qE '^@.*\bskip\b' "$behave_tests_dir/$f.feature" 2>/dev/null; then
               echo "\"$f\""
             fi
-          done | jq -s -c '.')
+          done <<<"$features" | jq -s -c '.')
 
           echo "run_matrix=$run_array" >> "$GITHUB_OUTPUT"
 
@@ -85,7 +85,7 @@ jobs:
           echo "<details>" >> "$GITHUB_STEP_SUMMARY"
           echo '<summary>⏭️ Skipped (tagged `@skip`)</summary>' >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "$skip_array" | jq -r '.[]' | while read -r f; do echo "- $f"; done >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.[]' <<<"$skip_array" | while read -r f; do echo "- $f"; done >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "</details>" >> "$GITHUB_STEP_SUMMARY"
 
@@ -94,7 +94,7 @@ jobs:
           echo "<details>" >> "$GITHUB_STEP_SUMMARY"
           echo "<summary>✅ Queued for run</summary>" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "$run_array" | jq -r '.[]' | while read -r f; do echo "- $f"; done >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.[]' <<<"$run_array" | while read -r f; do echo "- $f"; done >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "</details>" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
