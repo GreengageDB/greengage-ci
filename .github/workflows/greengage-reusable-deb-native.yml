@@ -91,16 +91,17 @@ jobs:
         run: echo "GOPATH=$(go env GOPATH)" >> "$GITHUB_ENV"
 
       - name: Install packaging tools
+        env:
+          PACKAGE_TOOLS: build-essential debhelper devscripts ${{ inputs.extra_apt_packages }}
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y \
-          build-essential \
-          debhelper \
-          devscripts \
-          ${{ inputs.extra_apt_packages }}
+          read -ra packages <<< "$PACKAGE_TOOLS"
+          sudo apt-get install -y "${packages[@]}"
 
       - name: Build .deb
-        run: cd src && ${{ inputs.build_command }}
+        env:
+          BUILD_COMMAND: ${{ inputs.build_command }}
+        run: cd src && bash -c "$BUILD_COMMAND"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
