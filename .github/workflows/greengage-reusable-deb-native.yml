@@ -84,7 +84,7 @@ jobs:
 
       - name: Link Go to /usr/local/go
         if: inputs.go_version != ''
-        run: sudo ln -sf $(go env GOROOT) /usr/local/go
+        run: sudo ln -sf "$(go env GOROOT)" /usr/local/go
 
       - name: Export GOPATH
         if: inputs.go_version != ''
