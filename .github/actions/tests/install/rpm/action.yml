@@ -105,76 +105,70 @@ runs:
         ARTIFACT_URL: ${{ steps.upload-summary.outputs.artifact-url }}
         TEST_DOCKER: ${{ inputs.test_docker }}
       run: |
-        echo -e "## Rpm installation summary: \`${TEST_DOCKER}\`\n\n" >> "${GITHUB_STEP_SUMMARY}"
-        echo -e "$(cat summary/SUMMARY.md)\n\n" >> "${GITHUB_STEP_SUMMARY}"
-        echo -e "### 📦 [Download \`${{ inputs.artifact_name }}\` package installation summary](${ARTIFACT_URL})\n\n" >> "${GITHUB_STEP_SUMMARY}"
+        {
+          echo -e "## Rpm installation summary: \`${TEST_DOCKER}\`\n\n"
+          echo -e "$(cat summary/SUMMARY.md)\n\n"
+          echo -e "### 📦 [Download \`${{ inputs.artifact_name }}\` package installation summary](${ARTIFACT_URL})\n\n"
 
-        shopt -s nullglob
-        for f in summary/*.txt; do
-          pkg=$(basename "$f" .txt)
+          shopt -s nullglob
 
-          if head -1 $f | grep -q 'not-installed'; then
-            pkg="❌ <b>${pkg}<b> not installed"
-          else
-            pkg="<b>${pkg}<b> status"
-          fi
+          for f in summary/*.txt; do
+            pkg=$(basename "$f" .txt)
 
-          echo "<details>" >> "${GITHUB_STEP_SUMMARY}"
-          echo "<summary>${pkg}</summary>" >> "${GITHUB_STEP_SUMMARY}"
-          echo "" >> "${GITHUB_STEP_SUMMARY}"
-
-          # Pass 1: table of single-line fields
-          # rpm -qi format: "Field       : value"
-          echo "| Field | Value |" >> "${GITHUB_STEP_SUMMARY}"
-          echo "|-------|-------|" >> "${GITHUB_STEP_SUMMARY}"
-          while IFS= read -r line; do
-            if [[ "$line" =~ ^([A-Za-z][A-Za-z0-9\ ]*[A-Za-z0-9])\ *:\ (.+)$ ]]; then
-              field="${BASH_REMATCH[1]// }"
-              value="${BASH_REMATCH[2]}"
-              echo "| \`${field}\` | ${value} |" >> "${GITHUB_STEP_SUMMARY}"
-            fi
-          done < "$f"
-          echo "" >> "${GITHUB_STEP_SUMMARY}"
-
-          # Pass 2: multiline blocks (Description)
-          current_header=""
-          block=""
-          in_block=false
-          while IFS= read -r line; do
-            if [[ "$line" =~ ^[[:space:]] ]]; then
-              block+="${line#"${line%%[! ]*}"}"$'\n'
-              in_block=true
+            if head -1 $f | grep -q 'not-installed'; then
+              pkg="❌ <b>${pkg}<b> not installed"
             else
-              if $in_block && [ -n "$block" ]; then
-                echo "<details><summary><code>${current_header}</code></summary>" >> "${GITHUB_STEP_SUMMARY}"
-                echo "" >> "${GITHUB_STEP_SUMMARY}"
-                echo '```' >> "${GITHUB_STEP_SUMMARY}"
-                echo "${block}" >> "${GITHUB_STEP_SUMMARY}"
-                echo '```' >> "${GITHUB_STEP_SUMMARY}"
-                echo "" >> "${GITHUB_STEP_SUMMARY}"
-                echo "</details>" >> "${GITHUB_STEP_SUMMARY}"
-                block=""
-                in_block=false
-              fi
-              if [[ "$line" =~ ^([A-Za-z][A-Za-z0-9\ ]*[A-Za-z0-9])\ *: ]]; then
-                current_header="${BASH_REMATCH[1]// }"
-              fi
+              pkg="<b>${pkg}<b> status"
             fi
-          done < "$f"
-          if $in_block && [ -n "$block" ]; then
-            echo "<details><summary><code>${current_header}</code></summary>" >> "${GITHUB_STEP_SUMMARY}"
-            echo "" >> "${GITHUB_STEP_SUMMARY}"
-            echo '```' >> "${GITHUB_STEP_SUMMARY}"
-            echo "${block}" >> "${GITHUB_STEP_SUMMARY}"
-            echo '```' >> "${GITHUB_STEP_SUMMARY}"
-            echo "" >> "${GITHUB_STEP_SUMMARY}"
-            echo "</details>" >> "${GITHUB_STEP_SUMMARY}"
-          fi
 
-          echo "" >> "${GITHUB_STEP_SUMMARY}"
-          echo "</details>" >> "${GITHUB_STEP_SUMMARY}"
-          echo "" >> "${GITHUB_STEP_SUMMARY}"
-        done
+            echo -e "<details>\n<summary>${pkg}</summary>\n"
+            # Pass 1: table of single-line fields
+            # rpm -qi format: "Field       : value"
+            echo "| Field | Value |"
+            echo "|-------|-------|"
+
+            while IFS= read -r line; do
+              if [[ "$line" =~ ^([A-Za-z][A-Za-z0-9\ ]*[A-Za-z0-9])\ *:\ (.+)$ ]]; then
+                field="${BASH_REMATCH[1]// }"
+                value="${BASH_REMATCH[2]}"
+                echo "| \`${field}\` | ${value} |"
+              fi
+            done < "$f"
+
+            echo ""
+
+            # Pass 2: multiline blocks (Description)
+            current_header=""
+            block=""
+            in_block=false
+
+            while IFS= read -r line; do
+              if [[ "$line" =~ ^[[:space:]] ]]; then
+                block+="${line#"${line%%[! ]*}"}"$'\n'
+                in_block=true
+              else
+                if $in_block && [ -n "$block" ]; then
+                  echo "<details><summary><code>${current_header}</code></summary>"
+                  printf '\n```\n%s\n```\n\n' "$block"
+                  echo "</details>"
+                  block=""
+                  in_block=false
+                fi
+                if [[ "$line" =~ ^([A-Za-z][A-Za-z0-9\ ]*[A-Za-z0-9])\ *: ]]; then
+                  current_header="${BASH_REMATCH[1]// }"
+                fi
+              fi
+            done < "$f"
+
+            if $in_block && [ -n "$block" ]; then
+              echo "<details><summary><code>${current_header}</code></summary>"
+              printf '\n```\n%s\n```\n\n' "$block"
+              echo "</details>"
+            fi
+
+            echo -e "\n</details>\n"
+          done
+        } >> "$GITHUB_STEP_SUMMARY"
 
     - name: Fail if test failed
       if: steps.test.outcome == 'failure'
