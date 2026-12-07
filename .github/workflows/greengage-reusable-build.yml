@@ -110,8 +110,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           if [ -n "$HEAD_REF" ]; then
-            DEV_TAG=$(echo "$HEAD_REF" | sed 's/[^a-zA-Z0-9._-]/_/g')
-            DEV_TAG=${DEV_TAG:-unknown}
+            DEV_TAG="${HEAD_REF//[!a-zA-Z0-9._-]/_}"
             docker tag  ${IMAGE,,}:${{ github.sha }} ${IMAGE,,}:$DEV_TAG
             docker push ${IMAGE,,}:$DEV_TAG
           fi
