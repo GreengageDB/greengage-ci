@@ -62,6 +62,7 @@ jobs:
 
       - name: Get feature list
         id: set-matrix
+        shell: bash
         run: |
           behave_tests_dir="gpMgmt/test/behave/mgmt_utils"
           features=$(for f in "$behave_tests_dir"/*.feature; do basename "$f" .feature; done)
