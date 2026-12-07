@@ -33,4 +33,4 @@ runs:
           exit 1
         fi
         echo "Latest tag for ${{ inputs.source_repo }}: $TAG"
-        echo "tag=$TAG" >> $GITHUB_OUTPUT
+        echo "tag=$TAG" >> "$GITHUB_OUTPUT"

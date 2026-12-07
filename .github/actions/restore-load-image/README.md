@@ -61,7 +61,7 @@ Real-world example — used by the `pg_upgrade` test job to derive a name for th
     extract_ci: ci
 
 - name: Define PG_UPGRADE_IMAGE name from RESTORE_LOAD_IMAGE
-  run: echo "PG_UPGRADE_IMAGE=${RESTORE_LOAD_IMAGE/:/_pgupgrade:}" >> $GITHUB_ENV
+  run: echo "PG_UPGRADE_IMAGE=${RESTORE_LOAD_IMAGE/:/_pgupgrade:}" >> "$GITHUB_ENV"
 
 - name: Build ${{ env.PG_UPGRADE_IMAGE }}
   uses: docker/build-push-action@v7

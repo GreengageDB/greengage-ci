@@ -78,25 +78,25 @@ jobs:
             fi
           done | jq -s -c '.')
 
-          echo "run_matrix=$run_array" >> $GITHUB_OUTPUT
+          echo "run_matrix=$run_array" >> "$GITHUB_OUTPUT"
 
-          echo "### Behave tests on ${{ inputs.target_os }} ${{ inputs.target_os_version }} — processing status" >> $GITHUB_STEP_SUMMARY
-          echo "<details>" >> $GITHUB_STEP_SUMMARY
-          echo '<summary>⏭️ Skipped (tagged `@skip`)</summary>' >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "$skip_array" | jq -r '.[]' | while read -r f; do echo "- $f"; done >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "</details>" >> $GITHUB_STEP_SUMMARY
+          echo "### Behave tests on ${{ inputs.target_os }} ${{ inputs.target_os_version }} — processing status" >> "$GITHUB_STEP_SUMMARY"
+          echo "<details>" >> "$GITHUB_STEP_SUMMARY"
+          echo '<summary>⏭️ Skipped (tagged `@skip`)</summary>' >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "$skip_array" | jq -r '.[]' | while read -r f; do echo "- $f"; done >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "</details>" >> "$GITHUB_STEP_SUMMARY"
 
-          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "" >> "$GITHUB_STEP_SUMMARY"
 
-          echo "<details>" >> $GITHUB_STEP_SUMMARY
-          echo "<summary>✅ Queued for run</summary>" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "$run_array" | jq -r '.[]' | while read -r f; do echo "- $f"; done >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "</details>" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "<details>" >> "$GITHUB_STEP_SUMMARY"
+          echo "<summary>✅ Queued for run</summary>" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "$run_array" | jq -r '.[]' | while read -r f; do echo "- $f"; done >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "</details>" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
   behave:
     needs: generate-matrix
     runs-on: ubuntu-24.04

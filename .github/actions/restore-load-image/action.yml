@@ -27,7 +27,7 @@ runs:
       shell: bash
       run: |
         RESTORE_LOAD_IMAGE=ghcr.io/${{ github.repository }}/ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}:${{ github.sha }}
-        echo -en "SAVE_TAR=${{ inputs.save_tar }}\nRESTORE_LOAD_IMAGE=${RESTORE_LOAD_IMAGE,,}\n" >> $GITHUB_ENV
+        echo -en "SAVE_TAR=${{ inputs.save_tar }}\nRESTORE_LOAD_IMAGE=${RESTORE_LOAD_IMAGE,,}\n" >> "$GITHUB_ENV"
 
     - name: Try pull from GHCR
       shell: bash

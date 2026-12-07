@@ -112,10 +112,10 @@ runs:
 
         if [ ${#missing[@]} -eq 0 ]; then
           echo "All packages already published - skipping"
-          echo "already_published=true" >> $GITHUB_OUTPUT
+          echo "already_published=true" >> "$GITHUB_OUTPUT"
         else
           echo "Packages queued for publishing: ${missing[*]}"
-          echo "already_published=false" >> $GITHUB_OUTPUT
+          echo "already_published=false" >> "$GITHUB_OUTPUT"
         fi
 
     - name: Import GPG key for repository signing
@@ -136,7 +136,7 @@ runs:
             --export-secret-keys \
             --output "$GNUPGHOME/secring.gpg"
 
-        echo "GNUPGHOME=$GNUPGHOME" >> $GITHUB_ENV
+        echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
 
     - name: Publish packages via repomanager
       id: publish
@@ -240,4 +240,4 @@ runs:
         fi
 
         echo "Repository metadata rebuilt successfully"
-        echo "published=true" >> $GITHUB_OUTPUT
+        echo "published=true" >> "$GITHUB_OUTPUT"
