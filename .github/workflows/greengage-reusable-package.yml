@@ -74,7 +74,7 @@ jobs:
           BUILDER: ghcr.io/${{ github.repository }}/ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}
         run: |
           docker run --rm \
-            -v $(pwd)/artifact-dir:/home/gpadmin/gpdb_src/Package \
+            -v "$(pwd)/artifact-dir:/home/gpadmin/gpdb_src/Package" \
             -e BUILDNUMBER=${{ github.run_number }} \
             -e SKIP_UNITTESTS=1 \
             "${BUILDER,,}":${{ github.sha }} \

@@ -111,10 +111,10 @@ jobs:
         run: |
           mkdir -p coverage-combined
           docker run --rm \
-            -v $(pwd)/coverage.sh:/coverage.sh \
-            -v $(pwd)/downloaded-artifacts:/downloaded-artifacts \
-            -v $(pwd)/coverage-combined:/coverage-combined \
-            ${IMAGE,,} \
+            -v "$(pwd)/coverage.sh:/coverage.sh" \
+            -v "$(pwd)/downloaded-artifacts:/downloaded-artifacts" \
+            -v "$(pwd)/coverage-combined:/coverage-combined" \
+            "${IMAGE,,}" \
             /bin/bash /coverage.sh
 
       - name: Check coverage quality gate

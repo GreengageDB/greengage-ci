@@ -158,7 +158,7 @@ runs:
       run: |
         set -euo pipefail
 
-        AWS_CONFIG_FILE=$(pwd)/aws-config
+        AWS_CONFIG_FILE="$(pwd)/aws-config"
         export AWS_CONFIG_FILE
         cat > "$AWS_CONFIG_FILE" << 'EOF'
         [default]
@@ -174,9 +174,9 @@ runs:
 
         REPOMANAGER="docker run --rm \
           -u $(id -u):$(id -g) \
-          -v $(pwd):/data \
-          -v "${GNUPGHOME}:${GNUPGHOME}" \
-          -v ${AWS_CONFIG_FILE}:/etc/aws-config \
+          -v "$(pwd):/data" \
+          -v "$GNUPGHOME:$GNUPGHOME" \
+          -v "$AWS_CONFIG_FILE:/etc/aws-config" \
           -e AWS_CONFIG_FILE=/etc/aws-config \
           -e AWS_BUCKET \
           -e AWS_ENDPOINT_URL \
@@ -186,7 +186,7 @@ runs:
           -e APT_COMPONENT \
           -e STORAGE_TYPE \
           -e GNUPGHOME \
-          ${REPOMANAGER_IMAGE}"
+          $REPOMANAGER_IMAGE"
 
         packages=()
         while IFS= read -r package; do
@@ -221,9 +221,9 @@ runs:
 
         REPOMANAGER="docker run --rm \
           -u $(id -u):$(id -g) \
-          -v $(pwd):/data \
-          -v "${GNUPGHOME}:${GNUPGHOME}" \
-          -v ${AWS_CONFIG_FILE}:/etc/aws-config \
+          -v "$(pwd):/data" \
+          -v "$GNUPGHOME:$GNUPGHOME" \
+          -v "$AWS_CONFIG_FILE:/etc/aws-config" \
           -e AWS_CONFIG_FILE=/etc/aws-config \
           -e AWS_BUCKET \
           -e AWS_ENDPOINT_URL \
@@ -233,7 +233,7 @@ runs:
           -e APT_COMPONENT \
           -e STORAGE_TYPE \
           -e GNUPGHOME \
-          ${REPOMANAGER_IMAGE}"
+          $REPOMANAGER_IMAGE"
 
         if ! $REPOMANAGER rebuild "$S3_PREFIX"; then
           echo "::error::Failed to rebuild $S3_PREFIX repository metadata"

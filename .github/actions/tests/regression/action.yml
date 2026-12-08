@@ -46,8 +46,8 @@ runs:
         mkdir -p coverage
 
         docker run --name $LOG_NAME \
-          -v $LOG_DIR:/logs \
-          -v $(pwd)/coverage:/tmp/coverage-data \
+          -v "$LOG_DIR:/logs" \
+          -v "$(pwd)/coverage:/tmp/coverage-data" \
           -e CI \
           -e TEST_OS \
           -e DUMP_DB \
