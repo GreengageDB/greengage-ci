@@ -16,10 +16,7 @@ inputs:
     description: 'Save tar file after load'
     required: false
     default: ''
-  extract_ci:
-    description: 'Extract CI folder from Image instaed of GIT'
-    required: false
-    default: ''
+
 runs:
   using: "composite"
   steps:
@@ -50,11 +47,3 @@ runs:
       run: |
         docker load < ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_${{ github.sha }}.tar
         [ -z "$SAVE_TAR" ] && rm -f ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_${{ github.sha }}.tar || true
-
-    - name: Extract CI folder
-      if: inputs.extract_ci != ''
-      shell: bash
-      run: |
-        docker create --name temp-container $RESTORE_LOAD_IMAGE
-        docker cp temp-container:/home/gpadmin/gpdb_src/${{ inputs.extract_ci }}/. ./${{ inputs.extract_ci }}/
-        docker rm temp-container
