@@ -47,7 +47,7 @@ runs:
 
         docker run --name $LOG_NAME \
           -v $LOG_DIR:/logs \
-          -v ${PWD}/coverage:/tmp/coverage-data \
+          -v $(pwd)/coverage:/tmp/coverage-data \
           -e CI \
           -e TEST_OS \
           -e DUMP_DB \

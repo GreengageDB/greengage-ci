@@ -89,7 +89,7 @@ jobs:
         run: |
           export IMAGE=${IMAGE,,}
           docker run \
-            -v ./logs:/home/gpadmin/logs \
+            -v $(pwd)/logs:/home/gpadmin/logs \
             $IMAGE /bin/bash -c '
               gpdb_src/concourse/scripts/unit_tests_gporca.bash
               exitcode=$?

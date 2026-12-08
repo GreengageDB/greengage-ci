@@ -108,7 +108,7 @@ jobs:
           DUMP_OPTIONS: ${{ inputs.dump_options }}
         run: |
           docker run -i \
-            -v ./logs:/logs \
+            -v $(pwd)/logs:/logs \
             -v "$(realpath "$SQL_DUMP"):/dump.sql:ro" \
             -e SQL_SCHEMA=/dump.sql \
             -e TEST_SCRIPT \

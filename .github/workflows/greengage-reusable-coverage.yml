@@ -111,9 +111,9 @@ jobs:
         run: |
           mkdir -p coverage-combined
           docker run --rm \
-            -v ${PWD}/coverage.sh:/coverage.sh \
-            -v ${PWD}/downloaded-artifacts:/downloaded-artifacts \
-            -v ${PWD}/coverage-combined:/coverage-combined \
+            -v $(pwd)/coverage.sh:/coverage.sh \
+            -v $(pwd)/downloaded-artifacts:/downloaded-artifacts \
+            -v $(pwd)/coverage-combined:/coverage-combined \
             ${IMAGE,,} \
             /bin/bash /coverage.sh
 
