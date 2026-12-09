@@ -54,7 +54,7 @@ jobs:
 
     steps:
       - name: Maximize disk space
-        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@v19
+        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6639
 
       - name: Restore & Load SHA image
         uses: greengagedb/greengage-ci/.github/actions/restore-load-image@v53

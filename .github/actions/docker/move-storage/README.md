@@ -6,14 +6,14 @@ Relocates Docker storage from `/var/lib/docker` to `/mnt/docker` to free up spac
 
 ```yaml
 - name: Move Docker storage
-  uses: greengagedb/greengage-ci/.github/actions/mv-docker@main # Strongly recommended use current caller workflow tag!
+  uses: greengagedb/greengage-ci/.github/actions/docker/move-storage@CI-6639 # Strongly recommended use current caller workflow tag!
 ```
 
 **Recommendation:** Use the current caller workflow tag for stability.
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/mv-docker/action.yml@v19`
+- `greengagedb/greengage-ci/.github/actions/docker/move-storage/action.yml@CI-6639`
 
 ## What it does
 
