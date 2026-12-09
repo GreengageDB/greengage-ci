@@ -11,6 +11,9 @@ on:
   schedule:
     - cron: '*/15 * * * *'
 
+permissions:
+  contents: read
+
 concurrency:
   group: sync-packages
   cancel-in-progress: false
