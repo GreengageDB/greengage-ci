@@ -1,0 +1,38 @@
+# .github/actions/allure/install/deb/action.yml
+name: Allure CLI install (deb)
+author: magf
+branding:
+  icon: package
+  color: blue
+description: Download, check and install the Allure 2 CLI deb package.
+inputs:
+  version:
+    description: Allure version
+    required: false
+    default: 2.46.2
+  sha256:
+    description: SHA-256 sum of the package allure_<version>-1_all.deb
+    required: false
+    default: c3207383abeaa33cee4b4c250c3fa12406c3d015b4287905436d3e3ffc9dc516
+
+runs:
+  using: composite
+  steps:
+    - name: APT Mirrors
+      uses: GreengageDB/greengage-ci/.github/actions/apt/mirrors@CI-6639
+    - name: Install Allure CLI
+      shell: bash
+      env:
+        deb: ${{ runner.temp }}/allure.deb
+        sha256: ${{ inputs.sha256 }}
+        version: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        trap 'rm -f $deb' EXIT
+        curl -fsSL --retry 3 --retry-connrefused --retry-delay 2 -o "$deb" \
+          "https://github.com/allure-framework/allure2/releases/download/$version/allure_$version-1_all.deb"
+        sha256sum --check --strict --quiet - <<< "$sha256  $deb"
+        sudo apt-get update
+        sudo apt-get install "$deb" -y
+        installed_version="$(allure --version)"
+        echo "::notice::Allure CLI version '$installed_version' installed."
