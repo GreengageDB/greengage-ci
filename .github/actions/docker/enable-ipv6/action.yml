@@ -16,13 +16,13 @@ runs:
       env:
         FIXED_CIDR_IPV6: ${{ inputs.fixed-cidr-v6 }}
       run: |
-        sudo --preserve-env=FIXED_CIDR_IPV6 bash -c '
+        sudo --preserve-env=FIXED_CIDR_IPV6 bash -s <<'EOF'
           set -e
           mkdir -p /etc/docker
           [ -s /etc/docker/daemon.json ] || echo "{}" > /etc/docker/daemon.json
           yq -i -o=json '.ipv6 = true | .["fixed-cidr-v6"] = strenv(FIXED_CIDR_IPV6)' /etc/docker/daemon.json
           systemctl restart docker
-        '
+        EOF
     - name: Verify Docker IPv6
       shell: bash
       run: |
