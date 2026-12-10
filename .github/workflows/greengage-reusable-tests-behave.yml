@@ -180,8 +180,8 @@ jobs:
           pattern: behave_*_results
           merge-multiple: true
 
-      - name: Allure CLI setup
-        uses: greengagedb/greengage-ci/.github/actions/allure/setup@CI-6639
+      - name: Allure CLI install
+        uses: greengagedb/greengage-ci/.github/actions/allure/install/deb@CI-6639
 
       - name: Generate Allure report
         run: |
