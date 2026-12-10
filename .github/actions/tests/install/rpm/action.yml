@@ -110,7 +110,7 @@ runs:
         {
           echo -e "### Rpm installation summary: \`${TEST_DOCKER}\`\n\n"
           echo -e "$(cat summary/SUMMARY.md)\n\n"
-          echo -e "#### 📦 [Download \`${ARTIFACT_NAME}\` package installation summary](${ARTIFACT_URL})\n\n"
+          echo -e "#### Download [installation summary](${ARTIFACT_URL}) for \`${ARTIFACT_NAME}\`\n\n"
 
           shopt -s nullglob
 
