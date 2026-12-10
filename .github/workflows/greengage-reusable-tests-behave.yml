@@ -81,7 +81,7 @@ jobs:
 
           echo "run_matrix=$run_array" >> "$GITHUB_OUTPUT"
           {
-            echo "### Behave tests on $OS_NAME — processing status"
+            echo "#### Behave tests on $OS_NAME — processing status"
             # shellcheck disable=SC2016 # `@skip` is a markdown, not a command
             echo -e '<details>\n<summary>⏭️ Skipped (tagged `@skip`)</summary>\n'
             jq -r '.[]' <<<"$skip_array" | while read -r f; do echo "- $f"; done

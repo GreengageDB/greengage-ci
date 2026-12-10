@@ -52,7 +52,7 @@ jobs:
           commit_title="${commit_title//|/\\|}"
           echo "::notice::Branch: ${RUN_HEAD_BRANCH} | Commit: ${commit_title} https://github.com/${{ github.repository }}/commit/${RUN_HEAD_SHA}"
           cat >> "$GITHUB_STEP_SUMMARY" << EOF
-          ## Trigger Information
+          ### Trigger Information
           | Field          | Value |
           |----------------|-------|
           | Triggered by   | ${RUN_NAME} ([#${RUN_ID}](https://github.com/${{ github.repository }}/actions/runs/${RUN_ID})) |
@@ -95,7 +95,7 @@ jobs:
         if: steps.image-pull.outcome == 'success'
         run: |
           cat >> "$GITHUB_STEP_SUMMARY" << EOF
-          ## SQL Dump Creation Report
+          ### SQL Dump Creation Report
           | Field         | Value |
           |---------------|-------|
           | Artifact name | sqldump_ggdb${VERSION}_${TARGET_OS}${TARGET_OS_VERSION} |
