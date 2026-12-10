@@ -86,42 +86,55 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Install retry
+        uses: greengagedb/greengage-ci/.github/actions/apt/install@CI6639
+        with:
+          packages: retry
+
       - name: Tag and push Docker image
         env:
           REF: ${{ github.ref }}
           IMAGE: ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}
+          DHCR_USER: ${{ secrets.DOCKERHUB_USERNAME }}
           DHCR_LOGGED_IN: ${{ steps.dhcr_login.outcome == 'success' && 'true' || '' }}
+          GHCR_REPO: ghcr.io/${{ github.repository }}
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: |
-          GHCR_IMAGE=ghcr.io/${{ github.repository }}/${IMAGE}       ; export GHCR_IMAGE=${GHCR_IMAGE,,}
-          DOCKERHUB_IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/${IMAGE} ; export DOCKERHUB_IMAGE=${DOCKERHUB_IMAGE,,}
+          GHCR_IMAGE=${GHCR_REPO,,}/${IMAGE,,}
+          DHCR_IMAGE=${DHCR_USER,,}/${IMAGE,,}
+          tag_push() {
+            docker tag "$GHCR_IMAGE:${{ github.sha }}" "$1"
+            retry -t 3 docker push "$1"
+          }
 
           # For tagged pushes, tag with git tag and check if it's the latest semantic tag
           if [[ "$REF" =~ ^refs/tags/ ]]; then
-            # Current Git tag
-            TAG=$(git describe --tags --abbrev=0 2>/dev/null | sed 's/\//_/g' || echo "unknown")
-            # All HEAD ref tags
-            SEMANTIC_TAGS=$(git tag --merged | grep -E "^${{ inputs.version }}\.[0-9]+\.[0-9]+$" | sort -V)
-            # Get the latest semantic tag
-            LATEST_SEMANTIC_TAG=$(echo "$SEMANTIC_TAGS" | tail -n 1)
-            # Check if the current tag is the latest semantic tag
+            # Exact tag name from REF, no git subprocess needed
+            TAG="${REF#refs/tags/}"
+            TAG="${TAG//[!a-zA-Z0-9._-]/_}"
+
+            LATEST_SEMANTIC_TAG=$(git tag --merged HEAD --list "${VERSION}.*" --sort=version:refname | tail -n 1)
+            LATEST_SEMANTIC_TAG="${LATEST_SEMANTIC_TAG//[!a-zA-Z0-9._-]/_}"
+
             if [[ "$TAG" == "$LATEST_SEMANTIC_TAG" ]]; then
-              LATEST='latest'
+              DOCKER_TAG='latest'
               echo "Current tag $TAG is the latest semantic tag"
             else
-              LATEST=''
+              DOCKER_TAG=''
               echo "Current tag $TAG is not the latest semantic tag (latest is $LATEST_SEMANTIC_TAG)"
             fi
-            [ -n "$DHCR_LOGGED_IN" ] && docker tag $GHCR_IMAGE:${{ github.sha }} $DOCKERHUB_IMAGE:$TAG && docker push $DOCKERHUB_IMAGE:$TAG || true
+
+            if [ -n "$DHCR_LOGGED_IN" ]; then
+              tag_push "$DHCR_IMAGE:$TAG"
+            fi
           else
-            # For push to branch (e.g., main or 7.x) TAG is 'latest' for GHCR and 'testing' for DHCR
-            LATEST='testing'
-            # Update latest at GHCR for master pushes only
-            docker tag $GHCR_IMAGE:${{ github.sha }} $GHCR_IMAGE:latest && docker push $GHCR_IMAGE:latest
+            DOCKER_TAG='testing'
+            tag_push "$GHCR_IMAGE:latest"
           fi
 
           # If image was tagged
-          [ -n "$TAG" ]    && docker tag $GHCR_IMAGE:${{ github.sha }} $GHCR_IMAGE:$TAG         && docker push $GHCR_IMAGE:$TAG
+          if [ -n "$TAG" ] ; then tag_push "$GHCR_IMAGE:$TAG" ; fi
 
           # If tag is really latest or testing and DockerHub logged in
-          [[ -n "$LATEST" && -n "$DHCR_LOGGED_IN" ]] && docker tag $GHCR_IMAGE:${{ github.sha }} $DOCKERHUB_IMAGE:$LATEST && docker push $DOCKERHUB_IMAGE:$LATEST || true
+          if [[ -n "$DOCKER_TAG" && -n "$DHCR_LOGGED_IN" ]] ; then tag_push "$DHCR_IMAGE:$DOCKER_TAG" ; fi
