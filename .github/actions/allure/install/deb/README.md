@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Allure CLI setup
-        uses: greengagedb/greengage-ci/.github/actions/allure/install/deb@<ref>
+        uses: greengagedb/greengage-ci/.github/actions/allure/install/deb@CI-6639
 
       - name: Generate Allure report
         run: allure generate allure-results -o allure-report --clean

@@ -35,7 +35,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: APT Mirrors
-        uses: GreengageDB/greengage-ci/.github/actions/apt/mirrors@<ref>
+        uses: GreengageDB/greengage-ci/.github/actions/apt/mirrors@CI-6639
 
       - name: APT Update
         run: sudo apt-get update
