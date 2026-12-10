@@ -45,7 +45,7 @@ runs:
       run: |
         mkdir -p coverage
 
-        docker run --name $LOG_NAME \
+        docker run --name "$LOG_NAME" \
           -v "$LOG_DIR:/logs" \
           -v "$(pwd)/coverage:/tmp/coverage-data" \
           -e CI \
@@ -53,7 +53,7 @@ runs:
           -e DUMP_DB \
           -e MAKE_TEST_COMMAND \
           --sysctl 'kernel.sem=500 1024000 200 4096' \
-          ${IMAGE,,} \
+          "${IMAGE,,}" \
           /bin/bash /home/gpadmin/gpdb_src/concourse/scripts/ic_gpdb.bash
 
     - name: Collect DB dump

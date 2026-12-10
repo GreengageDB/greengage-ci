@@ -139,7 +139,7 @@ jobs:
           mkdir -p vm-work
 
           # Move image to VM Home folder
-          mv ${IMAGE_FILE} vm-home/
+          mv "${IMAGE_FILE}" vm-home/
 
           # Copy virtual disk to VM Work folder
           cp ubuntu-22.04.img vm-work/vm-disk.qcow2
@@ -276,21 +276,21 @@ jobs:
         if: always()
         run: |
           set -e
-          PIDFILE=vm-work/qemu.pid
-          if [ -f $PIDFILE ]; then
+          pidfile=vm-work/qemu.pid
+          if [ -f $pidfile ]; then
             # Read PID safely
-            pid=$(cat $PIDFILE) && {
+            pid=$(cat $pidfile) && {
               # Graceful shutdown first
-              sudo kill $pid 2>/dev/null || true
+              sudo kill "$pid" 2>/dev/null || true
               sleep 3
               # Check if process still exists with the same PID and name
-              if ps -p $pid >/dev/null && [ "$(ps -p $pid -o comm=)" = "qemu-system-x86" ]; then
+              if ps -p "$pid" >/dev/null && [ "$(ps -p "$pid" -o comm=)" = "qemu-system-x86" ]; then
                 echo "Force killing QEMU process $pid"
-                sudo kill -9 $pid 2>/dev/null || true
+                sudo kill -9 "$pid" 2>/dev/null || true
               fi
             }
             # Cleanup PID file
-            rm -f $PIDFILE
+            rm -f $pidfile
           fi
           # Additional cleanup
           sudo pkill -f "qemu-system-x86_64" || true

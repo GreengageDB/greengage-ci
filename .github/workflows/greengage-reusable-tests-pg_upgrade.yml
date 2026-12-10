@@ -81,7 +81,7 @@ jobs:
           version: 6
 
       - name: Define PG_UPGRADE_IMAGE name from RESTORE_LOAD_IMAGE
-        run: echo "PG_UPGRADE_IMAGE=${RESTORE_LOAD_IMAGE/:/_pgupgrade:}" >> $GITHUB_ENV
+        run: echo "PG_UPGRADE_IMAGE=${RESTORE_LOAD_IMAGE/:/_pgupgrade:}" >> "$GITHUB_ENV"
 
       - name: Build ${{ env.PG_UPGRADE_IMAGE }}
         uses: docker/build-push-action@v7
@@ -109,7 +109,7 @@ jobs:
             -e TEST_SCRIPT \
             -e CLEANUP_SCRIPT \
             -e DUMP_OPTIONS \
-            $PG_UPGRADE_IMAGE /bin/bash <<'EOF'
+            "$PG_UPGRADE_IMAGE" /bin/bash <<'EOF'
           gpdb_src/concourse/scripts/setup_gpadmin_user.bash && \
           su gpadmin $TEST_SCRIPT
           EOF
