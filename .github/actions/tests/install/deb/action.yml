@@ -103,13 +103,14 @@ runs:
       if: inputs.summary == 'true'
       shell: bash
       env:
+        ARTIFACT_NAME: ${{ inputs.artifact_name }}
         ARTIFACT_URL: ${{ steps.upload-summary.outputs.artifact-url }}
         TEST_DOCKER: ${{ inputs.test_docker }}
       run: |
         {
           echo -e "## Deb installation summary: \`${TEST_DOCKER}\`\n\n"
           echo -e "$(cat summary/SUMMARY.md)\n\n"
-          echo -e "### 📦 [Download \`${{ inputs.artifact_name }}\` package installation summary](${ARTIFACT_URL})\n\n"
+          echo -e "### 📦 [Download \`${ARTIFACT_NAME}\` package installation summary](${ARTIFACT_URL})\n\n"
 
           shopt -s nullglob
 
