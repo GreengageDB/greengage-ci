@@ -48,7 +48,7 @@ runs:
         set -eux
         mkdir summary
         if [ ! -f /etc/apt/keyrings/greengagedb.gpg ]; then
-          curl -fsSL ${GREENGAGE_REPO_URL}/repositories/gpg 2>summary/curl.err | \
+          curl -fsSL "${GREENGAGE_REPO_URL}/repositories/gpg" 2>summary/curl.err | \
             sudo gpg --batch --no-tty --dearmor -o /etc/apt/keyrings/greengagedb.gpg 1>>summary/gpg.log 2>>summary/gpg.err || \
             (echo -e "#### ❌ Error: ${GREENGAGE_REPO_URL} GPG installation\n$(cat summary/curl.err summary/gpg.{err,log})\n\n" > summary/SUMMARY.md ; exit 1)
         fi
@@ -107,6 +107,12 @@ runs:
         ARTIFACT_URL: ${{ steps.upload-summary.outputs.artifact-url }}
         TEST_DOCKER: ${{ inputs.test_docker }}
       run: |
+        echo_block() {
+          local code_bracket='```'
+          echo "<details><summary><code>$current_header</code></summary>"
+          echo -e "\n$code_bracket\n$block\n$code_bracket\n"
+          echo "</details>"
+        }
         {
           echo -e "### Deb installation summary: \`${TEST_DOCKER}\`\n\n"
           echo -e "$(cat summary/SUMMARY.md)\n\n"
@@ -117,10 +123,10 @@ runs:
           for f in summary/*.txt; do
             pkg=$(basename "$f" .txt)
 
-            if head -1 $f | grep -q 'not-installed'; then
-              pkg="❌ <b>${pkg}<b> not installed"
+            if head -1 "$f" | grep -q 'not-installed'; then
+              pkg="❌ <b>${pkg}</b> not installed"
             else
-              pkg="<b>${pkg}<b> status"
+              pkg="<b>${pkg}</b> status"
             fi
 
             # Pass 1: table of single-line fields
@@ -150,9 +156,7 @@ runs:
               else
                 # flush previous block
                 if $in_block && [ -n "$block" ]; then
-                  echo "<details><summary><code>${current_header}</code></summary>"
-                  printf '\n```\n%s\n```\n\n' "$block"
-                  echo "</details>"
+                  echo_block
                   block=""
                   in_block=false
                 fi
@@ -165,9 +169,7 @@ runs:
 
             # flush last block if any
             if $in_block && [ -n "$block" ]; then
-              echo "<details><summary><code>${current_header}</code></summary>"
-              printf '\n```\n%s\n```\n\n' "$block"
-              echo "</details>"
+              echo_block
             fi
 
             echo -e "\n</details>\n"
