@@ -43,6 +43,7 @@ runs:
         GREENGAGE_REPO_URL: ${{ inputs.greengage_repo_url }}
         PRE_INSTALL_COMMANDS: ${{ inputs.pre_install_commands }}
         VERIFY_COMMANDS: ${{ inputs.verify_commands }}
+        TEST_DOCKER: ${{ inputs.test_docker }}
       run: |
         set -eux
         mkdir summary
@@ -60,7 +61,7 @@ runs:
           -e GREENGAGE_REPO_URL \
           -e PRE_INSTALL_COMMANDS \
           -e VERIFY_COMMANDS \
-          "${{ inputs.test_docker }}" /bin/bash -c '
+          "$TEST_DOCKER" /bin/bash -c '
             set -eux
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -o Acquire::https::Verify-Peer=false -q
