@@ -57,13 +57,8 @@ jobs:
   pg_upgrade:
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ inputs.job_timeout }}
+    if: inputs.target_os == 'ubuntu' # skip unsupported OS
     steps:
-      - name: Check supported target_os
-        if: inputs.target_os != 'ubuntu'
-        run: |
-          echo "::error::pg_upgrade job currently supports target_os=ubuntu only, got '${{ inputs.target_os }}'"
-          exit 1
-
       - name: Maximize disk space
         uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6639
 

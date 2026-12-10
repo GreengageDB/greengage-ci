@@ -148,11 +148,11 @@ jobs:
 
 ## Notes
 
-- `target_os` is validated at job start and must be `ubuntu` — any
-  other value fails the job immediately with a clear error. It is kept
-  as an input, rather than hardcoded, for consistency with the
-  matrix-style calling convention used by other reusable workflows in
-  this repository.
+- `target_os` must be `ubuntu`. If a different value is passed (for example,
+  by a generic matrix), the job is **skipped** instead of failing. This
+  prevents false-negative failures for OSes where this specific test is
+  not applicable. The input is kept for consistency with the matrix-style
+  calling convention used by other reusable workflows in this repository.
 
 - `target_os_version` is used to select the target image in the
   `Restore & Load SHA image` step and to form log and artifact names.
