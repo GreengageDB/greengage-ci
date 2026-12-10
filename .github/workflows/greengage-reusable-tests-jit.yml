@@ -65,13 +65,12 @@ jobs:
         uses: greengagedb/greengage-ci/.github/actions/docker/enable-ipv6@CI-6639
 
       - name: Restore & Load SHA image
-        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@v25
+        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6639
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
           target_os_version: ${{ inputs.target_os_version }}
 
-      # Checkout repository with shallow clone
       - name: Checkout Greengage repo
         uses: actions/checkout@v7
         with:
@@ -79,31 +78,30 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.ref }}
           submodules: recursive
 
-      # Run JIT tests
       - name: JIT test ${{ github.job }} ${{ matrix.optimizer }}
         timeout-minutes: ${{ inputs.test_timeout }}
         env:
-          ARCH: 'x86-64'
-          IMAGE: ghcr.io/${{ github.repository }}/ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}:${{ github.sha }}
-          LOG_NAME: 'jit_ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_${{ matrix.optimizer }}'
+          TEST_OS: ${{ inputs.target_os }}
+          IMAGE_REPO: ghcr.io/${{ github.repository }}
+          IMAGE_NAME: ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}
+          MAKE_TEST_COMMAND: -k PGOPTIONS='-c jit=on -c optimizer=${{ matrix.optimizer == 'orca' && 'on -c optimizer_jit_above_cost=0' || 'off' }} -c jit_above_cost=0 -c gp_explain_jit=off' installcheck
         run: |
-          export IMAGE=${IMAGE,,}
+          IMAGE=${IMAGE_REPO,,}/${IMAGE_NAME,,}:${{ github.sha }}
 
-          docker run --name $LOG_NAME \
+          docker run \
             -v /mnt/logs:/logs \
-            -e TEST_OS='${{ inputs.target_os }}' \
-            -e MAKE_TEST_COMMAND="-k PGOPTIONS='-c jit=on -c optimizer=${{ matrix.optimizer == 'orca' && 'on -c optimizer_jit_above_cost=0' || 'off' }} -c jit_above_cost=0 -c gp_explain_jit=off' installcheck" \
+            -e TEST_OS \
+            -e MAKE_TEST_COMMAND \
             --sysctl 'kernel.sem=500 1024000 200 4096' \
-            $IMAGE \
+            "$IMAGE" \
             /bin/bash /home/gpadmin/gpdb_src/concourse/scripts/ic_gpdb.bash
 
       - name: Collect logs ${{ github.job }} ${{ matrix.optimizer }}
         if: always()
-        uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
+        uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6639
         with:
           log_path_prefix: jit_ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_${{ matrix.optimizer }}
 
-     # Upload JIT artifacts
       - name: Upload JIT ${{ github.job }} ${{ matrix.optimizer }} artifacts
         if: always()
         uses: actions/upload-artifact@v7
