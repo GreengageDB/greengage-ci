@@ -114,7 +114,7 @@ runs:
           echo "</details>"
         }
         {
-          echo -e "### Deb installation summary: \`$TEST_DOCKER`\n\n"
+          echo -e "### Deb installation summary: \`$TEST_DOCKER\`\n\n"
           echo -e "$(cat summary/SUMMARY.md)\n\n"
           echo -e "#### Download [installation summary]($ARTIFACT_URL) for \`$ARTIFACT_NAME\`\n\n"
 
