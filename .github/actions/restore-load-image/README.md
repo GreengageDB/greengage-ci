@@ -19,12 +19,12 @@ Restores a Docker image tarball from cache (or pulls from GHCR) and loads it int
 
 ## Inputs
 
-Input               | Description                                               | Required | Default
-------------------- | --------------------------------------------------------- | -------- | -------
-`version`           | Version derived from tag (e.g., 6 or 7)                   | Yes      | -
-`target_os`         | Target OS (e.g., ubuntu, centos)                          | Yes      | -
-`target_os_version` | Target OS version (e.g., 22.04)                           | Yes      | -
-`save_tar`          | Save tar file after load (set to any value to keep)       | No       | `''`
+Input               | Description                              | Required | Default
+------------------- | ---------------------------------------- | -------- | -------
+`version`           | Version derived from tag (e.g., 6 or 7)  | Yes      | -
+`target_os`         | Target OS (e.g., ubuntu, centos)         | Yes      | -
+`target_os_version` | Target OS version (e.g., 22.04)          | Yes      | -
+`save_tar`          | Save tar file after load (set to `true`) | No       | `false`
 
 ## Outputs
 
@@ -62,7 +62,7 @@ Real-world example — used by the `pg_upgrade` test job to derive a name for th
 1. **Determine image name** - Resolves the target image reference and exports it as `RESTORE_LOAD_IMAGE`
 2. **Try pull from GHCR** - Attempts to pull the image from GitHub Container Registry
 3. **Restore from cache** - If pull fails, restores the image tarball from GitHub Actions cache
-4. **Load Docker image** - Loads the image into Docker; removes tarball unless `save_tar` is set
+4. **Load Docker image** - Loads the image into Docker; removes tarball unless `save_tar` is `true`
 
 ## When to use this
 
