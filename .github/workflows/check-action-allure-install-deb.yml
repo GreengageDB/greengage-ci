@@ -1,0 +1,54 @@
+# .github/workflows/check-action-allure-install-deb.yml
+name: Check allure/install/deb action
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - '.github/actions/allure/install/deb/**'
+      - '.github/workflows/check-action-allure-install-deb.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  functional:
+    name: Functional - ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: default
+          - version: 2.46.1
+            sha256: be55b564205fd2b1628494925fdb7679386294ffbf4a40e821f7d4b4b2477df1
+          - version: 2.46.0
+            sha256: 51b87a7159baf3030ce8645825b2f7c99c7b49beb339538ba872062df01a85d6
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+      
+      - name: Uses allure/install/deb with defaults
+        if: matrix.version == 'default'
+        uses: ./.github/actions/allure/install/deb
+        
+      - name: Uses allure/install/deb with ${{ matrix.version }}
+        if: matrix.version != 'default'
+        uses: ./.github/actions/allure/install/deb
+        with:
+          version: ${{ matrix.version }}
+          sha256:  ${{ matrix.sha256 }}
+          
+      - name: Test installed ${{ matrix.version == 'default' && '2.46.2' || matrix.version }}
+        shell: bash
+        env:
+          EXPECTED: ${{ matrix.version == 'default' && '2.46.2' || matrix.version }}
+        run: |
+          INSTALLED=$(allure --version)
+          echo "::notice::Expected: '$EXPECTED'; Installed: '$INSTALLED'"
+          [[ "$INSTALLED" == "$EXPECTED" ]]
