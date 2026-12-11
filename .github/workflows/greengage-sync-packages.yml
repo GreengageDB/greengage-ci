@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       force_test_install:
-        description: 'Test-install already-published packages too (ignore the "just published" gate)'
+        description: Test-install already-published packages too (ignore the "just published" gate)
         type: boolean
         default: false
   schedule:
@@ -19,9 +19,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PACKAGE_EXTENSIONS: 'deb ddeb'
+  PACKAGE_EXTENSIONS: deb ddeb
   RELEASES_LIMIT: 3
-  GREENGAGE_REPO_URL: 'https://greengagedb.org'
+  GREENGAGE_REPO_URL: https://greengagedb.org
   GREENGAGE_VERSIONS_BY_OS: |-
     {
       "ubuntu/22.04": "6 7",

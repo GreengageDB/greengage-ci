@@ -5,20 +5,20 @@ on:
   workflow_call:
     inputs:
       version:
-        description: 'Version derived from tag (e.g., 6 or 7)'
+        description: Version derived from tag (e.g., 6 or 7)
         required: true
         type: string
       target_os:
-        description: 'Target OS (e.g., ubuntu)'
+        description: Target OS (e.g., ubuntu)
         required: true
         type: string
       target_os_version:
-        description: 'Target OS version (e.g., 24.04)'
+        description: Target OS version (e.g., 24.04)
         required: false
         type: string
         default: ''
       python3:
-        description: 'Python3 build argument'
+        description: Python3 build argument
         required: false
         type: string
         default: ''
@@ -32,13 +32,13 @@ on:
         default: 5
     secrets:
       ghcr_token:
-        description: 'GitHub token for GHCR access'
+        description: GitHub token for GHCR access
         required: true
       DOCKERHUB_USERNAME:
-        description: 'DockerHub username for authentication'
+        description: DockerHub username for authentication
         required: false
       DOCKERHUB_TOKEN:
-        description: 'DockerHub token for authentication'
+        description: DockerHub token for authentication
         required: false
 
 jobs:

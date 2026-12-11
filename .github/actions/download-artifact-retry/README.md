@@ -8,9 +8,9 @@ Downloads a workflow artifact and retries once if the first attempt fails.
 - name: Download deb artifact
   uses: greengagedb/greengage-ci/.github/actions/download-artifact-retry@v65
   with:
-    name: 'Package-ubuntu22.04'   # REQUIRED
-    path: 'deb-packages'          # Optional (default: .)
-    retry-delay: '10'             # Optional (default)
+    name: Package-ubuntu22.04   # REQUIRED
+    path: deb-packages          # Optional (default: .)
+    retry-delay: 10             # Optional (default)
 ```
 
 ## Actual version

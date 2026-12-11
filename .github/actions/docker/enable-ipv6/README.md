@@ -8,7 +8,7 @@ This action configures the Docker daemon to give IPv6 addresses to containers.
 - name: Enable Docker IPv6
   uses: greengagedb/greengage-ci/.github/actions/docker/enable-ipv6@<tag>
   with:
-    fixed-cidr-v6: '2001:db8:1::/64'   # optional, this is the default
+    fixed-cidr-v6: 2001:db8:1::/64   # optional, this is the default
 ```
 
 ## Inputs

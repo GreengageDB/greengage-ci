@@ -6,20 +6,20 @@ on:
   workflow_call:
     inputs:
       version:
-        description: 'Greengage version (e.g., 6 or 7)'
+        description: Greengage version (e.g., 6 or 7)
         required: true
         type: string
       target_os:
-        description: 'Target OS (e.g., ubuntu)'
+        description: Target OS (e.g., ubuntu)
         required: true
         type: string
       target_os_version:
-        description: 'Target OS version (e.g., 24.04)'
+        description: Target OS version (e.g., 24.04)
         required: false
         type: string
         default: ''
       python3:
-        description: 'Python3 build argument (ignored)'
+        description: Python3 build argument (ignored)
         required: false
         type: string
         default: ''
@@ -39,7 +39,7 @@ on:
         default: 65
     secrets:
       ghcr_token:
-        description: 'GitHub token for GHCR access'
+        description: GitHub token for GHCR access
         required: true
 
 jobs:
@@ -251,9 +251,9 @@ jobs:
         if: always()
         uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
         with:
-          log_dir: '/logs'
-          log_path_prefix: 'ggdb_test'
-          docker_host: 'ssh://qemu-vm'
+          log_dir: /logs
+          log_path_prefix: ggdb_test
+          docker_host: ssh://qemu-vm
 
       - name: Normalize permissions
         if: always()

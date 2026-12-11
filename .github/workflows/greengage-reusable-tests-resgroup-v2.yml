@@ -6,15 +6,15 @@ on:
   workflow_call:
     inputs:
       version:
-        description: 'Greengage version (7.x only)'
+        description: Greengage version (7.x only)
         required: true
         type: string
       target_os:
-        description: 'Target OS (e.g., ubuntu)'
+        description: Target OS (e.g., ubuntu)
         required: true
         type: string
       target_os_version:
-        description: 'Target OS version (e.g., 24.04)'
+        description: Target OS version (e.g., 24.04)
         required: false
         type: string
         default: ''
@@ -34,7 +34,7 @@ on:
         default: 40
     secrets:
       ghcr_token:
-        description: 'GitHub token for GHCR access'
+        description: GitHub token for GHCR access
         required: true
 
 jobs:

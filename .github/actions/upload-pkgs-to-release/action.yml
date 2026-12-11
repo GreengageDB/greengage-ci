@@ -4,10 +4,10 @@ description: Waits for CI workflow completion, downloads built packages and uplo
 
 inputs:
   target_os:
-    description: 'Target OS (e.g. ubuntu)'
+    description: Target OS (e.g. ubuntu)
     required: true
   target_os_version:
-    description: 'Target OS version (e.g. 22.04)'
+    description: Target OS version (e.g. 22.04)
     required: true
   artifact_prefix:
     description: |
@@ -16,25 +16,25 @@ inputs:
       (e.g. 'deb-packages-pxf6' -> 'deb-packages-pxf6-ubuntu22.04').
     required: true
   extensions:
-    description: 'Space-separated list of package file extensions'
+    description: Space-separated list of package file extensions
     required: false
-    default: 'deb ddeb rpm'
+    default: deb ddeb rpm
   clobber:
-    description: 'Overwrite existing assets if they exist'
+    description: Overwrite existing assets if they exist
     required: false
     default: ''
   ci_wait_timeout:
-    description: 'Timeout in seconds to wait for CI workflow'
+    description: Timeout in seconds to wait for CI workflow
     required: false
-    default: '14400'
+    default: 14400
   ci_poll_interval:
-    description: 'Poll interval in seconds to check CI workflow status'
+    description: Poll interval in seconds to check CI workflow status
     required: false
-    default: '60'
+    default: 60
   workflow_for_waiting:
-    description: 'Packages generation workflow name for waiting'
+    description: Packages generation workflow name for waiting
     required: false
-    default: 'Greengage CI'
+    default: Greengage CI
 
 runs:
   using: composite

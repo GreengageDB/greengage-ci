@@ -10,7 +10,7 @@ workflow run and extracts it on the runner.
   id: sql-dump
   uses: greengagedb/greengage-ci/.github/actions/sql-dump/fetch@v62
   with:
-    version: '6'
+    version: 6
     target_os: ubuntu
     target_os_version: '24.04'
 ```

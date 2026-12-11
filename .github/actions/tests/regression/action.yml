@@ -4,26 +4,26 @@ description: Run regression tests with specified optimizer
 
 inputs:
   image:
-    description: 'Greengage image for tests'
+    description: Greengage image for tests
     required: true
   target_os:
-    description: 'Target OS (e.g., ubuntu)'
+    description: Target OS (e.g., ubuntu)
     required: true
   target_os_version:
-    description: 'Target OS version (e.g., 22.04)'
+    description: Target OS version (e.g., 22.04)
     required: false
     default: ''
   optimizer:
-    description: 'Optimizer for tests (e.g., postgres, orca)'
+    description: Optimizer for tests (e.g., postgres, orca)
     required: true
   dump_db:
-    description: 'Dump database after tests'
+    description: Dump database after tests
     required: false
     default: ''
   log_dir:
-    description: 'Directory for logs mount in container'
+    description: Directory for logs mount in container
     required: false
-    default: '/mnt/logs'
+    default: /mnt/logs
 
 runs:
   using: composite

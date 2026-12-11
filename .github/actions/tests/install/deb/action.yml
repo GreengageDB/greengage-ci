@@ -14,7 +14,7 @@ inputs:
     default: 'true'
   greengage_repo_url:
     description: Base URL of the Greengage apt repository
-    default: 'https://greengagedb.org'
+    default: https://greengagedb.org
   pre_install_commands:
     description: Commands to run before apt-get install
     default: ''

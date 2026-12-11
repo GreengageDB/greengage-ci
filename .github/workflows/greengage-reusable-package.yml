@@ -4,15 +4,15 @@ on:
   workflow_call:
     inputs:
       version:
-        description: 'Version derived from tag (e.g., 6 or 7)'
+        description: Version derived from tag (e.g., 6 or 7)
         required: true
         type: string
       target_os:
-        description: 'Target OS (e.g., ubuntu)'
+        description: Target OS (e.g., ubuntu)
         required: true
         type: string
       target_os_version:
-        description: 'Target OS version (e.g., 24.04)'
+        description: Target OS version (e.g., 24.04)
         required: false
         type: string
         default: ''
@@ -23,9 +23,9 @@ on:
           (e.g. 'deb-packages-greengage6' -> 'deb-packages-greengage6-ubuntu22.04').
         required: false
         type: string
-        default: 'Package'
+        default: Package
       test_install:
-        description: 'Test installation package in Docker image <target_os>:<target_os_version>'
+        description: Test installation package in Docker image <target_os>:<target_os_version>
         required: false
         type: boolean
         default: false
@@ -39,7 +39,7 @@ on:
         default: 30
     secrets:
       ghcr_token:
-        description: 'GitHub token for GHCR access'
+        description: GitHub token for GHCR access
         required: true
 env:
   MAKE_TARGET: |-

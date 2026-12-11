@@ -5,35 +5,35 @@ on:
   workflow_call:
     inputs:
       version:
-        description: 'Greengage version upgrade to (caller)'
+        description: Greengage version upgrade to (caller)
         required: false
         type: string
         default: 7
       target_os:
-        description: 'Target OS (ubuntu only)'
+        description: Target OS (ubuntu only)
         required: false
         default: ubuntu
         type: string
       target_os_version:
-        description: 'Target OS version (e.g., 24.04)'
+        description: Target OS version (e.g., 24.04)
         required: false
         type: string
         default: ''
       test_script:
-        description: 'Optional test script'
+        description: Optional test script
         required: false
         type: string
-        default: '/home/gpadmin/gpdb_src/ci/scripts/pg_upgrade_run_6X_to_7X_migration.bash'
+        default: /home/gpadmin/gpdb_src/ci/scripts/pg_upgrade_run_6X_to_7X_migration.bash
       cleanup_script:
-        description: 'Optional cleanup script to run after loading SQL_SCHEMA'
+        description: Optional cleanup script to run after loading SQL_SCHEMA
         required: false
         type: string
-        default: '/home/gpadmin/gpdb_src/src/bin/pg_upgrade/cleanup_regression_dump_from_6X.sql'
+        default: /home/gpadmin/gpdb_src/src/bin/pg_upgrade/cleanup_regression_dump_from_6X.sql
       dump_options:
-        description: 'Optional pg_dump parameters for pre- and post-upgrade dumps'
+        description: Optional pg_dump parameters for pre- and post-upgrade dumps
         required: false
         type: string
-        default: '--data-only --extra-float-digits=-3'
+        default: --data-only --extra-float-digits=-3
       test_timeout:
         description: |
           Test timeout in minutes (int, 1–360).
@@ -50,7 +50,7 @@ on:
         default: 110
     secrets:
       ghcr_token:
-        description: 'GitHub token for GHCR access'
+        description: GitHub token for GHCR access
         required: true
 
 jobs:

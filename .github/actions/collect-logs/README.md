@@ -15,7 +15,7 @@ With optional parameters:
 - name: Collect logs
   uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
   with:
-    log_dir: '/mnt/logs'
+    log_dir: /mnt/logs
     params: |
       gpAdminLogs d gpAdminLogs
       gpdb_src/gpAux/gpdemo/datadirs d pg_log

@@ -5,20 +5,20 @@ on:
   workflow_call:
     inputs:
       version:
-        description: 'Greengage version (e.g., 6 or 7)'
+        description: Greengage version (e.g., 6 or 7)
         required: true
         type: string
       target_os:
-        description: 'Target OS (e.g., ubuntu)'
+        description: Target OS (e.g., ubuntu)
         required: true
         type: string
       target_os_version:
-        description: 'Target OS version (e.g., 24.04)'
+        description: Target OS version (e.g., 24.04)
         required: false
         type: string
         default: ''
       coverage_threshold:
-        description: 'Minimum coverage percentage required (e.g., 75)'
+        description: Minimum coverage percentage required (e.g., 75)
         required: true
         type: number
       job_timeout:
@@ -31,7 +31,7 @@ on:
         default: 10
     secrets:
       ghcr_token:
-        description: 'GitHub token for GHCR access'
+        description: GitHub token for GHCR access
         required: true
 
 jobs:

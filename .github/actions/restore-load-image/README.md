@@ -8,8 +8,8 @@ Restores a Docker image tarball from cache (or pulls from GHCR) and loads it int
 - name: Restore and load Docker image
   uses: greengagedb/greengage-ci/.github/actions/restore-load-image@v53
   with:
-    version: '6' # or '7'
-    target_os: 'ubuntu'
+    version: 6
+    target_os: ubuntu
     target_os_version: '22.04'
 ```
 

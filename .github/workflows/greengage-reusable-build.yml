@@ -5,20 +5,20 @@ on:
   workflow_call:
     inputs:
       version:
-        description: 'Version derived from tag (e.g., 6 or 7)'
+        description: Version derived from tag (e.g., 6 or 7)
         required: true
         type: string
       target_os:
-        description: 'Target OS (e.g., ubuntu)'
+        description: Target OS (e.g., ubuntu)
         required: true
         type: string
       target_os_version:
-        description: 'Target OS version (e.g., 24.04)'
+        description: Target OS version (e.g., 24.04)
         required: false
         type: string
         default: ''
       skip_unittests:
-        description: 'Skip Unit tests before building'
+        description: Skip Unit tests before building
         required: false
         type: string
         default: ''
@@ -32,7 +32,7 @@ on:
         default: 40
     secrets:
       ghcr_token:
-        description: 'GitHub token for GHCR access'
+        description: GitHub token for GHCR access
         required: true
 
 jobs:

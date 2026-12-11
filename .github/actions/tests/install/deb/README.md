@@ -8,15 +8,15 @@ Tests Debian package installation inside a Docker container.
 - name: Test deb package installation
   uses: greengagedb/greengage-ci/.github/actions/tests/install/deb@v65
   with:
-    test_docker: 'ubuntu:22.04'                   # REQUIRED
-    artifact_name: 'deb-packages-ubuntu22.04'     # REQUIRED
-    add_greengage_repo: 'true'                    # Optional (default)
-    greengage_repo_url: 'https://greengagedb.org' # Optional (default)
-    pre_install_commands: ''                      # Optional (default)
-    verify_commands: |                            # Optional (recommended)
+    test_docker: ubuntu:22.04                   # REQUIRED
+    artifact_name: deb-packages-ubuntu22.04     # REQUIRED
+    add_greengage_repo: 'true'                  # Optional (default)
+    greengage_repo_url: https://greengagedb.org # Optional (default)
+    pre_install_commands: ''                    # Optional (default)
+    verify_commands: |                          # Optional (recommended)
       dpkg -l sigar gpbackup 2>/dev/null || true
       dpkg -l greengage*
-    summary: 'true'                               # Optional (default)
+    summary: 'true'                             # Optional (default)
 ```
 
 ## Actual version

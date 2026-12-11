@@ -5,15 +5,15 @@ description: Retrieve the latest GitHub release tag for a repository
 
 inputs:
   source_repo:
-    description: 'Source GitHub repository (org/repo)'
+    description: Source GitHub repository (org/repo)
     required: true
   gh_token:
-    description: 'GitHub token to access the source repo'
+    description: GitHub token to access the source repo
     required: true
 
 outputs:
   tag:
-    description: 'Latest release tag'
+    description: Latest release tag
     value: ${{ steps.release.outputs.tag }}
 
 runs:

@@ -8,7 +8,7 @@ description: >
 
 inputs:
   packages_dir:
-    description: 'Local directory containing the package files to publish'
+    description: Local directory containing the package files to publish
     required: true
   extensions:
     description: >
@@ -16,49 +16,49 @@ inputs:
       packages_dir (e.g. 'deb ddeb'). Extend this once rpm publishing is
       supported (e.g. 'deb ddeb rpm').
     required: false
-    default: 'deb ddeb'
+    default: deb ddeb
   s3_prefix:
     description: >
       Repository path prefix inside the S3 bucket
       (e.g. "ubuntu/22.04/x86_64").
     required: true
   repomanager_image:
-    description: 'Repomanager container image'
+    description: Repomanager container image
     required: false
-    default: 'ghcr.io/greengagedb/repomanager-ng-tool-x86_64:latest'
+    default: ghcr.io/greengagedb/repomanager-ng-tool-x86_64:latest
   aws_bucket:
-    description: 'S3 bucket name'
+    description: S3 bucket name
     required: true
   aws_endpoint_url:
-    description: 'S3 endpoint'
+    description: S3 endpoint
     required: true
   aws_access_key_id:
-    description: 'Access key ID for the S3 bucket'
+    description: Access key ID for the S3 bucket
     required: true
   aws_secret_access_key:
-    description: 'Secret access key for the S3 bucket'
+    description: Secret access key for the S3 bucket
     required: true
   gpg_private_key:
-    description: 'GPG private key (armored) for repository signing'
+    description: GPG private key (armored) for repository signing
     required: true
   apt_codename:
-    description: 'APT codename (e.g. greengagedb, jammy, bullseye)'
+    description: APT codename (e.g. greengagedb, jammy, bullseye)
     required: false
-    default: 'greengagedb'
+    default: greengagedb
   apt_component:
-    description: 'APT component (e.g. main, contrib)'
+    description: APT component (e.g. main, contrib)
     required: false
-    default: 'main'
+    default: main
   ghcr_login:
-    description: 'GHCR login to access repomanager image'
+    description: GHCR login to access repomanager image
     required: true
   ghcr_password:
-    description: 'GitHub Container Registry token (PAT)'
+    description: GitHub Container Registry token (PAT)
     required: true
 
 outputs:
   published:
-    description: '"true" if packages were published, "false" if they were already up to date'
+    description: Is 'true' if packages were published or 'false' if they were already up to date.
     value: ${{ steps.check.outputs.already_published == 'true' && 'false' || steps.rebuild.outputs.published }}
 
 runs:

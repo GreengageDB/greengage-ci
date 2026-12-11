@@ -4,19 +4,19 @@ description: Collects logs from a Docker container after test execution
 
 inputs:
   log_dir:
-    description: 'Directory where logs are stored'
+    description: Directory where logs are stored
     required: false
-    default: '/logs'
+    default: /logs
   log_path_prefix:
-    description: 'Prefix for logs directory'
+    description: Prefix for logs directory
     default: ''
     required: false
   docker_host:
-    description: 'Docker host string (e.g., ssh://qemu-vm)'
+    description: Docker host string (e.g., ssh://qemu-vm)
     default: ''
     required: false
   params:
-    description: 'Params for find util'
+    description: Params for find util
     required: false
     default: |
       gpAdminLogs d gpAdminLogs

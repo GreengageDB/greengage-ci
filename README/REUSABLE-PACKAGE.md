@@ -99,7 +99,7 @@ jobs:
           - target_os: ubuntu
             target_os_version: '24.04'
           - target_os: rockylinux
-            target_os_version: '8'
+            target_os_version: 8
     permissions:
       contents: read
       packages: write

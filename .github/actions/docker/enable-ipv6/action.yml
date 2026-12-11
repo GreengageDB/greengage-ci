@@ -6,7 +6,7 @@ inputs:
   fixed-cidr-v6:
     description: IPv6 subnet Docker assigns to containers (daemon.json "fixed-cidr-v6")
     required: false
-    default: '2001:db8:1::/64'
+    default: 2001:db8:1::/64
 
 runs:
   using: composite

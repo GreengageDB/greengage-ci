@@ -141,7 +141,7 @@ jobs:
     with:
       test_script: /path/to/custom-test-script.bash
       cleanup_script: /path/to/custom-cleanup.sql
-      dump_options: '--data-only --extra-float-digits=-3'
+      dump_options: --data-only --extra-float-digits=-3
     secrets:
       ghcr_token: ${{ secrets.GITHUB_TOKEN }}
 ```

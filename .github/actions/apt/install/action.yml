@@ -15,7 +15,7 @@ inputs:
     default: 'false'
   greengage_repo_url:
     description: Base URL of the Greengage apt repository
-    default: 'https://greengagedb.org'
+    default: https://greengagedb.org
 
 runs:
   using: composite
