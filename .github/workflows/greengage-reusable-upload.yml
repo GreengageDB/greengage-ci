@@ -87,7 +87,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Install retry
-        uses: greengagedb/greengage-ci/.github/actions/apt/install@CI6639
+        uses: greengagedb/greengage-ci/.github/actions/apt/install@CI-6639
         with:
           packages: retry
 
