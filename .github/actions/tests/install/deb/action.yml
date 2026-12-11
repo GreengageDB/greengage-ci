@@ -14,7 +14,7 @@ inputs:
     default: 'true'
   greengage_repo_url:
     description: Base URL of the Greengage apt repository
-    default: 'https://greengagedb.org'
+    default: https://greengagedb.org
   pre_install_commands:
     description: Commands to run before apt-get install
     default: ''
@@ -29,7 +29,7 @@ runs:
   using: composite
   steps:
     - name: Download deb artifact
-      uses: greengagedb/greengage-ci/.github/actions/download-artifact-retry@v65
+      uses: greengagedb/greengage-ci/.github/actions/download-artifact-retry@CI-6638
       with:
         name: ${{ inputs.artifact_name }}
         path: deb-packages
@@ -43,13 +43,14 @@ runs:
         GREENGAGE_REPO_URL: ${{ inputs.greengage_repo_url }}
         PRE_INSTALL_COMMANDS: ${{ inputs.pre_install_commands }}
         VERIFY_COMMANDS: ${{ inputs.verify_commands }}
+        TEST_DOCKER: ${{ inputs.test_docker }}
       run: |
         set -eux
         mkdir summary
         if [ ! -f /etc/apt/keyrings/greengagedb.gpg ]; then
-          curl -fsSL ${GREENGAGE_REPO_URL}/repositories/gpg 2>summary/curl.err | \
+          curl -fsSL "$GREENGAGE_REPO_URL/repositories/gpg" 2>summary/curl.err | \
             sudo gpg --batch --no-tty --dearmor -o /etc/apt/keyrings/greengagedb.gpg 1>>summary/gpg.log 2>>summary/gpg.err || \
-            (echo -e "### ❌ Error: ${GREENGAGE_REPO_URL} GPG installation\n$(cat summary/curl.err summary/gpg.{err,log})\n\n" > summary/SUMMARY.md ; exit 1)
+            (echo -e "#### ❌ Error: $GREENGAGE_REPO_URL GPG installation\n$(cat summary/curl.err summary/gpg.{err,log})\n\n" > summary/SUMMARY.md ; exit 1)
         fi
 
         docker run --rm \
@@ -60,7 +61,7 @@ runs:
           -e GREENGAGE_REPO_URL \
           -e PRE_INSTALL_COMMANDS \
           -e VERIFY_COMMANDS \
-          "${{ inputs.test_docker }}" /bin/bash -c '
+          "$TEST_DOCKER" /bin/bash -c '
             set -eux
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -o Acquire::https::Verify-Peer=false -q
@@ -69,18 +70,18 @@ runs:
             if [ "$ADD_GREENGAGE_REPO" = "true" ]; then
               OS_VERSION=$(. /etc/os-release && echo $VERSION_ID)
               echo "deb [signed-by=/etc/apt/keyrings/greengagedb.gpg] \
-                ${GREENGAGE_REPO_URL}/repositories/ubuntu/${OS_VERSION}/x86_64 \
+                $GREENGAGE_REPO_URL/repositories/ubuntu/$OS_VERSION/x86_64 \
                 greengagedb main" \
                 > /etc/apt/sources.list.d/greengagedb.list
             fi
 
             eval "$PRE_INSTALL_COMMANDS" 2>/summary/pre-insatll.err || \
-              (echo -e "### ❌ Error: pre-insatll commands\n\n\`\`\`bash\n${PRE_INSTALL_COMMANDS}\n\`\`\`\n\n\`\`\`\n$(cat /summary/pre-insatll.err)\n\`\`\`\n\n" >> /summary/SUMMARY.md ; exit 1)
+              (echo -e "#### ❌ Error: pre-insatll commands\n\n\`\`\`bash\n$PRE_INSTALL_COMMANDS\n\`\`\`\n\n\`\`\`\n$(cat /summary/pre-insatll.err)\n\`\`\`\n\n" >> /summary/SUMMARY.md ; exit 1)
             apt-get update -q
             apt-get install -y /deb-packages/*.deb  1>/summary/apt-install.log 2>/summary/apt-install.err || \
-              (echo -e "### ❌ Error: \`apt-get install -y /deb-packages/*.deb\`\n\n\`\`\`\n$(cat /summary/apt-install.{log,err})\n\`\`\`\n\n" >> /summary/SUMMARY.md ; exit 1)
+              (echo -e "#### ❌ Error: \`apt-get install -y /deb-packages/*.deb\`\n\n\`\`\`\n$(cat /summary/apt-install.{log,err})\n\`\`\`\n\n" >> /summary/SUMMARY.md ; exit 1)
             eval "$VERIFY_COMMANDS" 2>/summary/verify-commands.err || \
-              (echo -e "### ❌ Error: verify commands\n\n\`\`\`bash\n${VERIFY_COMMANDS}\n\`\`\`\n\n\`\`\`\n$(cat /summary/verify-commands.err)\n\`\`\`\n\n" >> /summary/SUMMARY.md ; exit 1)
+              (echo -e "#### ❌ Error: verify commands\n\n\`\`\`bash\n$VERIFY_COMMANDS\n\`\`\`\n\n\`\`\`\n$(cat /summary/verify-commands.err)\n\`\`\`\n\n" >> /summary/SUMMARY.md ; exit 1)
 
             for deb in /deb-packages/*.deb; do
               pkg=$(dpkg-deb -f "$deb" Package)
@@ -89,7 +90,7 @@ runs:
             done
           '
 
-        echo "### ✅ No errors" > summary/SUMMARY.md
+        echo "#### ✅ No errors" > summary/SUMMARY.md
 
     - name: Upload summary artifacts
       id: upload-summary
@@ -102,82 +103,78 @@ runs:
       if: inputs.summary == 'true'
       shell: bash
       env:
+        ARTIFACT_NAME: ${{ inputs.artifact_name }}
         ARTIFACT_URL: ${{ steps.upload-summary.outputs.artifact-url }}
         TEST_DOCKER: ${{ inputs.test_docker }}
       run: |
-        echo -e "## Deb installation summary: \`${TEST_DOCKER}\`\n\n" >> "${GITHUB_STEP_SUMMARY}"
-        echo -e "$(cat summary/SUMMARY.md)\n\n" >> "${GITHUB_STEP_SUMMARY}"
-        echo -e "### 📦 [Download \`${{ inputs.artifact_name }}\` package installation summary](${ARTIFACT_URL})\n\n" >> "${GITHUB_STEP_SUMMARY}"
+        echo_block() {
+          local code_bracket='```'
+          echo "<details><summary><code>$current_header</code></summary>"
+          echo -e "\n$code_bracket\n$block\n$code_bracket\n"
+          echo "</details>"
+        }
+        {
+          echo -e "### Deb installation summary: \`$TEST_DOCKER\`\n\n"
+          echo -e "$(cat summary/SUMMARY.md)\n\n"
+          echo -e "#### Download [installation summary]($ARTIFACT_URL) for \`$ARTIFACT_NAME\`\n\n"
 
-        shopt -s nullglob
-        for f in summary/*.txt; do
-          pkg=$(basename "$f" .txt)
+          shopt -s nullglob
 
-          if head -1 $f | grep -q 'not-installed'; then
-            pkg="❌ <b>${pkg}<b> not installed"
-          else
-            pkg="<b>${pkg}<b> status"
-          fi
+          for f in summary/*.txt; do
+            pkg=$(basename "$f" .txt)
 
-          echo "<details>" >> "${GITHUB_STEP_SUMMARY}"
-          echo "<summary>${pkg}</summary>" >> "${GITHUB_STEP_SUMMARY}"
-          echo "" >> "${GITHUB_STEP_SUMMARY}"
-
-          # Pass 1: table of single-line fields
-          echo "| Field | Value |" >> "${GITHUB_STEP_SUMMARY}"
-          echo "|-------|-------|" >> "${GITHUB_STEP_SUMMARY}"
-          while IFS= read -r line; do
-            if [[ "$line" =~ ^[A-Za-z0-9_-]+:\ .+ ]]; then
-              field="${line%%: *}"
-              value="${line#*: }"
-              echo "| \`${field}\` | ${value} |" >> "${GITHUB_STEP_SUMMARY}"
-            fi
-          done < "$f"
-          echo "" >> "${GITHUB_STEP_SUMMARY}"
-
-          # Pass 2: multiline blocks in details
-          current_header=""
-          block=""
-          in_block=false
-          while IFS= read -r line; do
-            if [[ "$line" =~ ^[[:space:]] ]]; then
-              # continuation line - add to block
-              block+="${line#"${line%%[! ]*}"}"$'\n'
-              in_block=true
+            if head -1 "$f" | grep -q 'not-installed'; then
+              pkg="❌ <b>${pkg}</b> not installed"
             else
-              # flush previous block
-              if $in_block && [ -n "$block" ]; then
-                echo "<details><summary><code>${current_header}</code></summary>" >> "${GITHUB_STEP_SUMMARY}"
-                echo "" >> "${GITHUB_STEP_SUMMARY}"
-                echo '```' >> "${GITHUB_STEP_SUMMARY}"
-                echo "${block}" >> "${GITHUB_STEP_SUMMARY}"
-                echo '```' >> "${GITHUB_STEP_SUMMARY}"
-                echo "" >> "${GITHUB_STEP_SUMMARY}"
-                echo "</details>" >> "${GITHUB_STEP_SUMMARY}"
-                block=""
-                in_block=false
-              fi
-              # remember current field name as potential header
-              if [[ "$line" =~ ^[A-Za-z0-9_-]+:\ .+ ]]; then
-                current_header="${line%%: *}"
-              fi
+              pkg="<b>${pkg}</b> status"
             fi
-          done < "$f"
-          # flush last block if any
-          if $in_block && [ -n "$block" ]; then
-            echo "<details><summary><code>${current_header}</code></summary>" >> "${GITHUB_STEP_SUMMARY}"
-            echo "" >> "${GITHUB_STEP_SUMMARY}"
-            echo '```' >> "${GITHUB_STEP_SUMMARY}"
-            echo "${block}" >> "${GITHUB_STEP_SUMMARY}"
-            echo '```' >> "${GITHUB_STEP_SUMMARY}"
-            echo "" >> "${GITHUB_STEP_SUMMARY}"
-            echo "</details>" >> "${GITHUB_STEP_SUMMARY}"
-          fi
 
-          echo "" >> "${GITHUB_STEP_SUMMARY}"
-          echo "</details>" >> "${GITHUB_STEP_SUMMARY}"
-          echo "" >> "${GITHUB_STEP_SUMMARY}"
-        done
+            # Pass 1: table of single-line fields
+            echo -e "<details>\n<summary>${pkg}</summary>\n"
+            echo "| Field | Value |"
+            echo "|-------|-------|"
+
+            while IFS= read -r line; do
+              if [[ "$line" =~ ^[A-Za-z0-9_-]+:\ .+ ]]; then
+                field="${line%%: *}"
+                value="${line#*: }"
+                echo "| \`${field}\` | ${value} |"
+              fi
+            done < "$f"
+            echo ""
+
+            # Pass 2: multiline blocks in details
+            current_header=""
+            block=""
+            in_block=false
+
+            while IFS= read -r line; do
+              if [[ "$line" =~ ^[[:space:]] ]]; then
+                # continuation line - add to block
+                block+="${line#"${line%%[! ]*}"}"$'\n'
+                in_block=true
+              else
+                # flush previous block
+                if $in_block && [ -n "$block" ]; then
+                  echo_block
+                  block=""
+                  in_block=false
+                fi
+                # remember current field name as potential header
+                if [[ "$line" =~ ^[A-Za-z0-9_-]+:\ .+ ]]; then
+                  current_header="${line%%: *}"
+                fi
+              fi
+            done < "$f"
+
+            # flush last block if any
+            if $in_block && [ -n "$block" ]; then
+              echo_block
+            fi
+
+            echo -e "\n</details>\n"
+          done
+        } >> "$GITHUB_STEP_SUMMARY"
 
     - name: Fail if test failed
       if: steps.test.outcome == 'failure'

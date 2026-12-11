@@ -104,7 +104,7 @@ automatically upon the completion of the `Greengage CI` workflow.
   pull the Docker image from GHCR. This handles cases where the matrix includes
   OS versions for which no image was built in the triggering CI run.
 - **Conditional Dump Generation:** If the image is pulled successfully, the
-  workflow runs the regression test suite with the `dump_db: "true"` parameter
+  workflow runs the regression test suite with the `dump_db: 'true'` parameter
   to generate a SQL dump archive. If the pull fails, the dump creation and
   upload steps are skipped for that matrix entry.
 - **Artifact Upload:** Uploads the generated SQL dump archive as a named
@@ -185,7 +185,7 @@ To use this pipeline:
 
 > **⚠️ BACKWARD COMPATIBILITY WARNING**
 >
-> For `ubuntu`, specifying `target_os_version: "22.04"` explicitly is **not
+> For `ubuntu`, specifying `target_os_version: '22.04'` explicitly is **not
 > recommended** and may break backward compatibility with previous CI versions.
 >
 > **Reason**: In earlier CI versions, Ubuntu version was not versioned — it was
@@ -196,7 +196,7 @@ To use this pipeline:
 >
 > - For `ubuntu`, **omit** `target_os_version` (leave it empty) to use the
 >   default behavior.
-> - Specify `target_os_version: "24.04"` only when you explicitly need Ubuntu
+> - Specify `target_os_version: '24.04'` only when you explicitly need Ubuntu
 >   24.04.
 >
 > **Example**:
@@ -207,11 +207,11 @@ To use this pipeline:
 >
 > # Correct for explicit Ubuntu 24.04
 > - target_os: ubuntu
->   target_os_version: "24.04"
+>   target_os_version: '24.04'
 >
 > # NOT recommended (breaks backward compatibility)
 > - target_os: ubuntu
->   target_os_version: "22.04"
+>   target_os_version: '22.04'
 > ```
 
 ## Additional Documentation

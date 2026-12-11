@@ -23,14 +23,14 @@ env:
     github.event.workflow_run.head_branch == 'next', '8',
     ''
     ) }}
-  TARGET_OS: 'ubuntu'
+  TARGET_OS: ubuntu
   TARGET_OS_VERSION: ${{ github.event.workflow_run.head_branch == '6.x' && '24.04' || '' }}
 
 jobs:
   create-sql-dump-regression:
     name: Create SQL Dump
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 180 # Normal 120-140.
     if: |
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.conclusion == 'success' &&
@@ -51,8 +51,8 @@ jobs:
           commit_title="${RUN_HEAD_COMMIT_MESSAGE%%$'\n'*}"
           commit_title="${commit_title//|/\\|}"
           echo "::notice::Branch: ${RUN_HEAD_BRANCH} | Commit: ${commit_title} https://github.com/${{ github.repository }}/commit/${RUN_HEAD_SHA}"
-          cat >> $GITHUB_STEP_SUMMARY << EOF
-          ## Trigger Information
+          cat >> "$GITHUB_STEP_SUMMARY" << EOF
+          ### Trigger Information
           | Field          | Value |
           |----------------|-------|
           | Triggered by   | ${RUN_NAME} ([#${RUN_ID}](https://github.com/${{ github.repository }}/actions/runs/${RUN_ID})) |
@@ -70,17 +70,17 @@ jobs:
 
       - name: Maximize disk space
         if: steps.image-pull.outcome == 'success'
-        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@v19
+        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6638
 
       - name: Create SQL Dump via regression tests
         if: steps.image-pull.outcome == 'success'
-        uses: greengagedb/greengage-ci/.github/actions/tests/regression@v26
+        uses: greengagedb/greengage-ci/.github/actions/tests/regression@CI-6638
         with:
           image: ${{ env.IMAGE }}
           optimizer: postgres
           target_os: ${{ env.TARGET_OS }}
           target_os_version: ${{ env.TARGET_OS_VERSION }}
-          dump_db: "true"
+          dump_db: 'true'
 
       - name: Upload SQL Dump
         if: steps.image-pull.outcome == 'success'
@@ -94,8 +94,8 @@ jobs:
       - name: Report artifact info
         if: steps.image-pull.outcome == 'success'
         run: |
-          cat >> $GITHUB_STEP_SUMMARY << EOF
-          ## SQL Dump Creation Report
+          cat >> "$GITHUB_STEP_SUMMARY" << EOF
+          ### SQL Dump Creation Report
           | Field         | Value |
           |---------------|-------|
           | Artifact name | sqldump_ggdb${VERSION}_${TARGET_OS}${TARGET_OS_VERSION} |
@@ -105,6 +105,7 @@ jobs:
   verify-dumps-created:
     name: Verify SQL Dump
     runs-on: ubuntu-24.04
+    timeout-minutes: 1
     needs: create-sql-dump-regression
     if: needs.create-sql-dump-regression.result != 'skipped'
     steps:

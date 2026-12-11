@@ -4,7 +4,7 @@ This workflow builds Docker images for the Greengage project and caches them for
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-build.yml@v64`
+- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-build.yml@CI-6638`
 
 ## Purpose
 
@@ -39,7 +39,7 @@ To integrate this workflow into your pipeline:
 - **Secrets**: Provide a `GITHUB_TOKEN` with sufficient permissions as the `ghcr_token` secret.
 - **Dockerfile**: Ensure a Dockerfile exists at `ci/Dockerfile.<target_os>` (e.g., `ci/Dockerfile.ubuntu`). The `OS_VERSION` build argument is passed to the Dockerfile with a default value of `22.04` if `target_os_version` is not provided.
 - **Repository Access**: The workflow checks out the current branch of the repository specified in `github.repository`. For PRs, it uses `github.event.pull_request.head.sha`; otherwise, it uses `github.ref`.
-- **Disk Space**: The workflow uses the `greengagedb/greengage-ci/.github/actions/maximize-disk-space@v24` action to maximize available disk space before building.
+- **Disk Space**: The workflow uses the `greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6638` action to maximize available disk space before building.
 - **OS-specific mirrors**: During build, mirror optimization is applied per target OS.
   For `ubuntu`, `azure.archive.ubuntu.com` is resolved and injected via `--add-host` for `archive.ubuntu.com` and `security.ubuntu.com`, falling back to default mirrors if unreachable.
   For other OSes (e.g., `rockylinux`), no mirror override is applied.
@@ -56,7 +56,7 @@ To integrate this workflow into your pipeline:
         contents: read
         packages: write
         actions: write
-      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-build.yml@v64
+      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-build.yml@CI-6638
       with:
         version: 7
         target_os: ubuntu
@@ -75,12 +75,12 @@ To integrate this workflow into your pipeline:
           include:
             - target_os: ubuntu
             - target_os: ubuntu
-              target_os_version: "24.04"
+              target_os_version: '24.04'
       permissions:
         contents: read
         packages: write
         actions: write
-      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-build.yml@v64
+      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-build.yml@CI-6638
       with:
         version: 6
         target_os: ${{ matrix.target_os }}

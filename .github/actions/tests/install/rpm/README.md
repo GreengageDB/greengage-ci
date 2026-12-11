@@ -6,24 +6,22 @@ Tests RPM package installation inside a Docker container.
 
 ```yaml
 - name: Test rpm package installation
-  uses: greengagedb/greengage-ci/.github/actions/tests/install/rpm@v65
+  uses: greengagedb/greengage-ci/.github/actions/tests/install/rpm@CI-6638
   with:
-    test_docker: 'rockylinux:8'                   # REQUIRED
-    artifact_name: 'rpm-packages-rockylinux8'     # REQUIRED
-    add_greengage_repo: 'true'                    # Optional (default)
-    greengage_repo_url: 'https://greengagedb.org' # Optional (default)
-    pre_install_commands: ''                      # Optional (default)
-    verify_commands: |                            # Optional (recommended)
+    test_docker: rockylinux:8'                  # REQUIRED
+    artifact_name: rpm-packages-rockylinux8     # REQUIRED
+    add_greengage_repo: 'true'                  # Optional (default)
+    greengage_repo_url: https://greengagedb.org # Optional (default)
+    pre_install_commands: ''                    # Optional (default)
+    verify_commands: |                          # Optional (recommended)
       rpm -q sigar gpbackup 2>/dev/null || true
       rpm -qa 'greengage*'
-    summary: 'true'                               # Optional (default)
+    summary: 'true'                             # Optional (default)
 ```
-
-**Recommendation:** Use the current caller workflow tag for stability.
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/tests/install/rpm/action.yml@v65`
+- `greengagedb/greengage-ci/.github/actions/tests/install/rpm/action.yml@CI-6638`
 
 ## Inputs
 

@@ -1,9 +1,9 @@
-# .github/actions/mv-docker/action.yml
+# .github/actions/docker/move-storage/action.yml
  # Strongly recommended use current caller workflow tag!
-name: "Move Docker storage"
-description: "Move Docker storage to /mnt/docker"
+name: Move Docker storage
+description: Move Docker storage to /mnt/docker
 runs:
-  using: "composite"
+  using: composite
   steps:
     - name: Move Docker storage to /mnt/docker
       shell: bash

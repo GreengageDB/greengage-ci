@@ -32,9 +32,10 @@ The action was tested on GitHub-hosted runners on AWS and Azure.
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: APT Mirrors
-        uses: GreengageDB/greengage-ci/.github/actions/apt/mirrors@<ref>
+        uses: GreengageDB/greengage-ci/.github/actions/apt/mirrors@CI-6638
 
       - name: APT Update
         run: sudo apt-get update
@@ -42,9 +43,6 @@ jobs:
       - name: Install packages
         run: sudo apt-get install -y <package>
 ```
-
-Replace `<ref>` with a tag, a branch name, or a full commit SHA.
-Use a full commit SHA to pin the version.
 
 In the same repository, use the local path `./.github/actions/apt/mirrors`.
 

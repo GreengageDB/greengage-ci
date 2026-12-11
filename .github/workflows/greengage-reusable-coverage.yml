@@ -5,23 +5,23 @@ on:
   workflow_call:
     inputs:
       version:
-        description: 'Greengage version (e.g., 6 or 7)'
+        description: Greengage version (e.g., 6 or 7)
         required: true
         type: string
       target_os:
-        description: 'Target OS (e.g., ubuntu)'
+        description: Target OS (e.g., ubuntu)
         required: true
         type: string
       target_os_version:
-        description: 'Target OS version (e.g., 24.04)'
+        description: Target OS version (e.g., 24.04)
         required: false
         type: string
         default: ''
       coverage_threshold:
-        description: 'Minimum coverage percentage required (e.g., 75)'
+        description: Minimum coverage percentage required (e.g., 75)
         required: true
         type: number
-      timeout:
+      job_timeout:
         description: |
           Job timeout in minutes (int, 1–360).
           Normal: 1–2.
@@ -31,13 +31,13 @@ on:
         default: 10
     secrets:
       ghcr_token:
-        description: 'GitHub token for GHCR access'
+        description: GitHub token for GHCR access
         required: true
 
 jobs:
   coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.timeout }}
+    timeout-minutes: ${{ inputs.job_timeout }}
     permissions:
       contents: read
       packages: read
@@ -47,7 +47,7 @@ jobs:
       COVERAGE_REPORT: coverage-combined/coverage-report.txt
     steps:
       - name: Restore & Load SHA image
-        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@v25
+        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6638
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
@@ -111,10 +111,10 @@ jobs:
         run: |
           mkdir -p coverage-combined
           docker run --rm \
-            -v ${PWD}/coverage.sh:/coverage.sh \
-            -v ${PWD}/downloaded-artifacts:/downloaded-artifacts \
-            -v ${PWD}/coverage-combined:/coverage-combined \
-            ${IMAGE,,} \
+            -v "$(pwd)/coverage.sh:/coverage.sh" \
+            -v "$(pwd)/downloaded-artifacts:/downloaded-artifacts" \
+            -v "$(pwd)/coverage-combined:/coverage-combined" \
+            "${IMAGE,,}" \
             /bin/bash /coverage.sh
 
       - name: Check coverage quality gate
@@ -143,7 +143,7 @@ jobs:
           fi
 
           {
-            echo "## Coverage Report"
+            echo "### Coverage Report"
             echo ""
             echo "<details><summary><code>$STATUS $TOTAL% (threshold: $THRESHOLD%)</code></summary>"
             echo ""

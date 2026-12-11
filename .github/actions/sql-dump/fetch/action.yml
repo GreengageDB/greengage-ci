@@ -13,7 +13,7 @@ inputs:
   target_os_version:
     description: Target OS version
     required: false
-    default: 24.04
+    default: '24.04'
   repo:
     description: Select another repository using the [HOST/]OWNER/REPO format
     required: false
@@ -35,19 +35,27 @@ outputs:
     description: Path to the extracted SQL dump
     value: ${{ steps.fetch.outputs.sql_dump }}
 runs:
-  using: "composite"
+  using: composite
   steps:
   - name: Fetch SQL Dump
     id: fetch
     shell: bash
     env:
-      REPO:     ${{ inputs.repo }}
-      WORKFLOW: ${{ inputs.workflow }}
-      GH_TOKEN: ${{ github.token }}
+      VERSION:           ${{ inputs.version }}
+      TARGET_OS:         ${{ inputs.target_os }}
+      TARGET_OS_VERSION: ${{ inputs.target_os_version }}
+      REPO:              ${{ inputs.repo }}
+      WORKFLOW:          ${{ inputs.workflow }}
+      ARTIFACT_PREFIX:   ${{ inputs.artifact_prefix }}
+      ARCHIVE_SUFFIX:    ${{ inputs.archive_suffix }}
+      GH_TOKEN:          ${{ github.token }}
     run: |
-      target_os_name="${{ inputs.target_os }}${{ inputs.target_os_version != '22.04' && inputs.target_os_version || '' }}"
-      artifact_name="${{ inputs.artifact_prefix }}${{ inputs.version }}_$target_os_name"
-      archive_name="${target_os_name}${{ inputs.archive_suffix }}.tar"
+      target_os_name="$TARGET_OS"
+      if [ "$TARGET_OS_VERSION" != "22.04" ]; then
+        target_os_name+="$TARGET_OS_VERSION"
+      fi
+      artifact_name="${ARTIFACT_PREFIX}${VERSION}_${target_os_name}"
+      archive_name="${target_os_name}${ARCHIVE_SUFFIX}.tar"
       run_ids=$(gh run list --repo "$REPO" --workflow "$WORKFLOW" \
         --limit 100 \
         --json conclusion,status,databaseId \

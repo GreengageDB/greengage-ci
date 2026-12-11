@@ -30,7 +30,6 @@ The repository provides the following reusable workflows:
   built target image (Ubuntu only).
 - `package`: Builds Debian packages and tests deployment (version 6.x only).
 - `upload`: Retags and uploads GGDB images to GHCR and DockerHub.
-- `cleanup`: **(WIP)** Deletes branch images from GHCR. Not in use.
 
 ### Algorithm Overview
 
@@ -124,12 +123,6 @@ The repository provides the following reusable workflows:
     - Pushes to GHCR and optionally to DockerHub.
     - Uses inputs: `version`, `target_os`, `target_os_version`.
 
-12. **`cleanup`** **(WIP — not in use)**:
-
-    - Deletes branch-related images from GHCR on branch deletion.
-    - Uses crane and GitHub API for tag removal.
-    - Uses inputs: `version`, `target_os`, `target_os_version`.
-
 ## Usage
 
 To integrate these workflows into your pipeline:
@@ -180,7 +173,7 @@ To integrate these workflows into your pipeline:
 
 > **⚠️ BACKWARD COMPATIBILITY WARNING**
 >
-> For `ubuntu`, specifying `target_os_version: "22.04"` explicitly is **not
+> For `ubuntu`, specifying `target_os_version: '22.04'` explicitly is **not
 > recommended** and may break backward compatibility with previous CI versions.
 >
 > **Reason**: In earlier CI versions, Ubuntu version was not versioned — it was
@@ -191,7 +184,7 @@ To integrate these workflows into your pipeline:
 >
 > - For `ubuntu`, **omit** `target_os_version` (leave it empty) to use the
 >   default behavior.
-> - Specify `target_os_version: "24.04"` only when you explicitly need Ubuntu
+> - Specify `target_os_version: '24.04'` only when you explicitly need Ubuntu
 >   24.04.
 >
 > **Example**:
@@ -202,11 +195,11 @@ To integrate these workflows into your pipeline:
 >
 > # Correct for explicit Ubuntu 24.04
 > - target_os: ubuntu
->   target_os_version: "24.04"
+>   target_os_version: '24.04'
 >
 > # NOT recommended (breaks backward compatibility)
 > - target_os: ubuntu
->   target_os_version: "22.04"
+>   target_os_version: '22.04'
 > ```
 
 ### Examples
@@ -260,8 +253,6 @@ Both versions share these patterns:
   `ic_gpdb.bash`, `ic_gpdb_resgroup_v2.bash`, `unit_tests_gporca.bash`).
 - Artifacts are uploaded with names like
   `<job>_ggdb<version>_<target_os><target_os_version>_<suffix>`.
-- The `cleanup` workflow should be triggered on branch deletion to remove
-  related Docker images from GHCR.
 
 ## Additional Documentation
 

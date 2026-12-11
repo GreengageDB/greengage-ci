@@ -6,24 +6,22 @@ Tests Debian package installation inside a Docker container.
 
 ```yaml
 - name: Test deb package installation
-  uses: greengagedb/greengage-ci/.github/actions/tests/install/deb@v65
+  uses: greengagedb/greengage-ci/.github/actions/tests/install/deb@CI-6638
   with:
-    test_docker: 'ubuntu:22.04'                   # REQUIRED
-    artifact_name: 'deb-packages-ubuntu22.04'     # REQUIRED
-    add_greengage_repo: 'true'                    # Optional (default)
-    greengage_repo_url: 'https://greengagedb.org' # Optional (default)
-    pre_install_commands: ''                      # Optional (default)
-    verify_commands: |                            # Optional (recommended)
+    test_docker: ubuntu:22.04                   # REQUIRED
+    artifact_name: deb-packages-ubuntu22.04     # REQUIRED
+    add_greengage_repo: 'true'                  # Optional (default)
+    greengage_repo_url: https://greengagedb.org # Optional (default)
+    pre_install_commands: ''                    # Optional (default)
+    verify_commands: |                          # Optional (recommended)
       dpkg -l sigar gpbackup 2>/dev/null || true
       dpkg -l greengage*
-    summary: 'true'                               # Optional (default)
+    summary: 'true'                             # Optional (default)
 ```
-
-**Recommendation:** Use the current caller workflow tag for stability.
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/tests/install/deb/action.yml@v65`
+- `greengagedb/greengage-ci/.github/actions/tests/install/deb/action.yml@CI-6638`
 
 ## Inputs
 
