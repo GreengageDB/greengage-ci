@@ -22,7 +22,7 @@ Name       | Description                                                        
 steps:
       - name: Get latest greengage release tag
         id: greengage
-        uses: GreengageDB/greengage-ci/.github/actions/get-latest-release-tag@CI-6639
+        uses: GreengageDB/greengage-ci/.github/actions/get-latest-release-tag@CI-6638
         with:
           source_repo: ${{ env.GREENGAGE_REPO }}
           gh_token: ${{ github.token }}
@@ -30,7 +30,7 @@ steps:
 
 ## Actual version
 
-- `GreengageDB/greengage-ci/.github/actions/get-latest-release-tag@CI-6639`
+- `GreengageDB/greengage-ci/.github/actions/get-latest-release-tag@CI-6638`
 
 ### Inputs
 

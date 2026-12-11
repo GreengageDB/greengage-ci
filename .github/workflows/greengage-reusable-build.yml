@@ -49,10 +49,10 @@ jobs:
       SKIP_UNITTESTS: ${{ github.event_name != 'pull_request' && '1' || inputs.skip_unittests }}
     steps:
       - name: Maximize disk space
-        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6638
 
       - name: Enable Docker IPv6
-        uses: greengagedb/greengage-ci/.github/actions/docker/enable-ipv6@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/docker/enable-ipv6@CI-6638
 
       # Checkout default branch
       - name: Checkout Greengage repo

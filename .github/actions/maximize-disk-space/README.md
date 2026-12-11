@@ -6,12 +6,12 @@ Frees up disk space on GitHub Actions runners by removing unused tools and reloc
 
 ```yaml
 - name: Maximize disk space
-  uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6639 # Strongly recommended use current caller workflow tag!
+  uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6638 # Strongly recommended use current caller workflow tag!
 ```
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/maximize-disk-space/action.yml@CI-6639`
+- `greengagedb/greengage-ci/.github/actions/maximize-disk-space/action.yml@CI-6638`
 
 ## What it does
 

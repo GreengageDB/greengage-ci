@@ -100,13 +100,13 @@ jobs:
       actions: write  # Required for cache and artifact upload
     steps:
       - name: Maximize disk space
-        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6638
 
       - name: Enable Docker IPv6
-        uses: greengagedb/greengage-ci/.github/actions/docker/enable-ipv6@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/docker/enable-ipv6@CI-6638
 
       - name: Restore & Load SHA image
-        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6638
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
@@ -124,7 +124,7 @@ jobs:
 
       - name: Fetch SQL dump
         if: matrix.feature == 'gpexpand'
-        uses: greengagedb/greengage-ci/.github/actions/sql-dump/fetch@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/sql-dump/fetch@CI-6638
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
@@ -139,7 +139,7 @@ jobs:
 
       - name: Collect logs ${{ matrix.feature }}
         if: always()
-        uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6638
         with:
           log_path_prefix: behave_${{ matrix.feature }}
 
@@ -176,7 +176,7 @@ jobs:
           merge-multiple: true
 
       - name: Allure CLI install
-        uses: greengagedb/greengage-ci/.github/actions/allure/install/deb@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/allure/install/deb@CI-6638
 
       - name: Generate Allure report
         run: |

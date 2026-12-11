@@ -64,7 +64,7 @@ jobs:
           filter: blob:none # without BLOBs
 
       - name: Restore & Load SHA image
-        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6638
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
@@ -82,7 +82,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Install retry
-        uses: greengagedb/greengage-ci/.github/actions/apt/install@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/apt/install@CI-6638
         with:
           packages: retry
 

@@ -10,7 +10,7 @@ runs:
       run:   df -h / /mnt
 
     - name: Move Docker storage to /mnt/docker
-      uses: greengagedb/greengage-ci/.github/actions/docker/move-storage@CI-6639
+      uses: greengagedb/greengage-ci/.github/actions/docker/move-storage@CI-6638
 
     - name: Remove unused tools
       shell: bash

@@ -4,7 +4,7 @@ This workflow runs regression test suites for the Greengage project in a contain
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-regression.yml@CI-6639`
+- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-regression.yml@CI-6638`
 
 ## Purpose
 
@@ -61,7 +61,7 @@ To integrate this workflow into your pipeline:
         contents: read
         packages: read
         actions: write
-      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-regression.yml@CI-6639
+      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-regression.yml@CI-6638
       with:
         version: 6
         target_os: ubuntu
@@ -87,7 +87,7 @@ To integrate this workflow into your pipeline:
         contents: read
         packages: read
         actions: write
-      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-regression.yml@CI-6639
+      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-regression.yml@CI-6638
       with:
         version: 7
         target_os: ${{ matrix.target_os }}

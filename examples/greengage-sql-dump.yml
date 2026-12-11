@@ -70,11 +70,11 @@ jobs:
 
       - name: Maximize disk space
         if: steps.image-pull.outcome == 'success'
-        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6638
 
       - name: Create SQL Dump via regression tests
         if: steps.image-pull.outcome == 'success'
-        uses: greengagedb/greengage-ci/.github/actions/tests/regression@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/tests/regression@CI-6638
         with:
           image: ${{ env.IMAGE }}
           optimizer: postgres

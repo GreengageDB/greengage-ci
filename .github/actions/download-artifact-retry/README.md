@@ -6,7 +6,7 @@ Downloads a workflow artifact and retries once if the first attempt fails.
 
 ```yaml
 - name: Download deb artifact
-  uses: greengagedb/greengage-ci/.github/actions/download-artifact-retry@CI-6639
+  uses: greengagedb/greengage-ci/.github/actions/download-artifact-retry@CI-6638
   with:
     name: Package-ubuntu22.04   # REQUIRED
     path: deb-packages          # Optional (default: .)
@@ -15,7 +15,7 @@ Downloads a workflow artifact and retries once if the first attempt fails.
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/download-artifact-retry/action.yml@CI-6639`
+- `greengagedb/greengage-ci/.github/actions/download-artifact-retry/action.yml@CI-6638`
 
 ## Inputs
 

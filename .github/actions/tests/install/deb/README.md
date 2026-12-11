@@ -6,7 +6,7 @@ Tests Debian package installation inside a Docker container.
 
 ```yaml
 - name: Test deb package installation
-  uses: greengagedb/greengage-ci/.github/actions/tests/install/deb@CI-6639
+  uses: greengagedb/greengage-ci/.github/actions/tests/install/deb@CI-6638
   with:
     test_docker: ubuntu:22.04                   # REQUIRED
     artifact_name: deb-packages-ubuntu22.04     # REQUIRED
@@ -21,7 +21,7 @@ Tests Debian package installation inside a Docker container.
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/tests/install/deb/action.yml@CI-6639`
+- `greengagedb/greengage-ci/.github/actions/tests/install/deb/action.yml@CI-6638`
 
 ## Inputs
 

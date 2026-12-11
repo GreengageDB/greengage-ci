@@ -54,13 +54,13 @@ jobs:
       actions: write  # Required for cache and artifact upload
     steps:
       - name: Maximize disk space
-        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6638
 
       - name: Enable Docker IPv6
-        uses: greengagedb/greengage-ci/.github/actions/docker/enable-ipv6@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/docker/enable-ipv6@CI-6638
 
       - name: Restore & Load SHA image
-        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6638
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
@@ -93,7 +93,7 @@ jobs:
 
       - name: Collect logs ${{ github.job }} ${{ matrix.optimizer }}
         if: always()
-        uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6639
+        uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6638
         with:
           log_path_prefix: jit_ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_${{ matrix.optimizer }}
 

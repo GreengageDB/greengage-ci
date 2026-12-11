@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: APT Install
-        uses: GreengageDB/greengage-ci/.github/actions/apt/install@CI-6639
+        uses: GreengageDB/greengage-ci/.github/actions/apt/install@CI-6638
         with:
           packages: git curl build-essential
 ```
@@ -46,7 +46,7 @@ With the Greengage repository:
 
 ```yaml
       - name: APT Install
-        uses: GreengageDB/greengage-ci/.github/actions/apt/install@CI-6639
+        uses: GreengageDB/greengage-ci/.github/actions/apt/install@CI-6638
         with:
           packages: greengage6 greengage7
           add_greengage_repo: 'true'
@@ -93,7 +93,7 @@ deb [signed-by=/etc/apt/keyrings/greengagedb.gpg] <greengage_repo_url>/repositor
 - The action works on Linux runners with Ubuntu only.
 - The runner must be x86_64. The repository URL in the sources list includes the `x86_64` architecture.
 - Run the action one time in each job. The mirrors step adds lines to `/etc/hosts` on each run. See the mirrors action for the details.
-- The action pins the mirrors step to `CI-6639`. To pin the whole chain, pin the `uses` of this action to a full commit SHA.
+- The action pins the mirrors step to `CI-6638`. To pin the whole chain, pin the `uses` of this action to a full commit SHA.
 
 ## Tests
 
