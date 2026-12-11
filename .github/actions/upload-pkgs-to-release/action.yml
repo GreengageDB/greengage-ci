@@ -1,4 +1,4 @@
-# .github/actions/upload-pkgs-to-release/action.yaml
+# .github/actions/upload-pkgs-to-release/action.yml
 name: Upload Packages to GitHub Release
 description: "Waits for CI workflow completion, downloads built packages and uploads them to the release"
 
