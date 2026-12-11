@@ -80,7 +80,7 @@ jobs:
           optimizer: postgres
           target_os: ${{ env.TARGET_OS }}
           target_os_version: ${{ env.TARGET_OS_VERSION }}
-          dump_db: "true"
+          dump_db: 'true'
 
       - name: Upload SQL Dump
         if: steps.image-pull.outcome == 'success'

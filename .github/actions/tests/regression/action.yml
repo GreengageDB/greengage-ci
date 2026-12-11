@@ -1,6 +1,6 @@
 # .github/actions/tests/regression/action.yml
-name: "Regression Tests"
-description: "Run regression tests with specified optimizer"
+name: Regression Tests
+description: Run regression tests with specified optimizer
 
 inputs:
   image:
@@ -26,7 +26,7 @@ inputs:
     default: '/mnt/logs'
 
 runs:
-  using: "composite"
+  using: composite
   steps:
     - name: Regression Tests with optimizer '${{ inputs.optimizer }}'${{ inputs.dump_db && ' and DB dump'}}
       shell: bash
@@ -35,7 +35,7 @@ runs:
         IMAGE: ${{ inputs.image }}
         TEST_OS: ${{ inputs.target_os }}
         DUMP_DB: ${{ inputs.dump_db }}
-        MAKE_TEST_COMMAND: "-k PGOPTIONS='-c optimizer=${{ inputs.optimizer == 'orca' && 'on' || 'off' }}' installcheck-world"
+        MAKE_TEST_COMMAND: -k PGOPTIONS='-c optimizer=${{ inputs.optimizer == 'orca' && 'on' || 'off' }}' installcheck-world
         LOG_DIR:  ${{ inputs.log_dir  }}
       run: |
         mkdir -p coverage

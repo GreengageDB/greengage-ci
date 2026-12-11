@@ -21,7 +21,7 @@ jobs:
         include:
           - target_os: ubuntu
           - target_os: ubuntu
-            target_os_version: "24.04"
+            target_os_version: '24.04'
     permissions:
       contents: read  # Explicit for default behavior
       packages: write # Required for GHCR access
@@ -52,7 +52,7 @@ jobs:
     with:
       version: 7
       target_os: ubuntu
-      target_os_version: "24.04"
+      target_os_version: '24.04'
     secrets:
       ghcr_token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -155,7 +155,7 @@ jobs:
         include:
           - target_os: ubuntu
           - target_os: ubuntu
-            target_os_version: "24.04"
+            target_os_version: '24.04'
     permissions:
       contents: read  # Explicit for default behavior
       packages: write # Required for GHCR access
@@ -180,7 +180,7 @@ jobs:
           - target_os: ubuntu
             test_install: true
           - target_os: ubuntu
-            target_os_version: "24.04"
+            target_os_version: '24.04'
             test_install: true
     permissions:
       contents: read  # Explicit for default behavior

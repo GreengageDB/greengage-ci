@@ -1,11 +1,11 @@
 # .github/jactionlint.yml
 ignores:
-  - file: ".github/**"
+  - file: .github/**
     rule: unpinned-uses
     reason: Pinning to a commit SHA is not required in this repository.
-  - file: ".github/**"
+  - file: .github/**
     rule: unpinned-images
     reason: Docker images are re-pulled on every run; digest pinning adds no value for throwaway test containers.
-  - file: ".github/actions/restore-load-image/action.yml"
+  - file: .github/actions/restore-load-image/action.yml
     rule: github-env
     reason: Our own workflows set the inputs, not outsiders.

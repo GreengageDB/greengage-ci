@@ -1,9 +1,9 @@
 # .github/actions/maximize-disk-space/action.yml
 # Strongly recommended use current caller workflow tag!
-name: "Maximize disk space"
-description: "Maximize disk space"
+name: Maximize disk space
+description: Maximize disk space
 runs:
-  using: "composite"
+  using: composite
   steps:
     - name:  Space usage before cleanup
       shell: bash

@@ -2,7 +2,7 @@ name: Greengage Reusable Behave Tests
 
 env:
   COMPOSE_HTTP_TIMEOUT: 400
-  DOCKER_COMPOSE: "docker compose"
+  DOCKER_COMPOSE: docker compose
 
 on:
   workflow_call:
@@ -146,7 +146,7 @@ jobs:
         if: always()
         uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
         with:
-          log_path_prefix: "behave_${{ matrix.feature }}"
+          log_path_prefix: behave_${{ matrix.feature }}
 
       - name: Upload ${{ matrix.feature }} artifacts
         if: always()

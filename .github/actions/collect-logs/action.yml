@@ -1,6 +1,6 @@
 # .github/actions/collect-logs/action.yml
-name: "Collect Logs from Docker Container"
-description: "Collects logs from a Docker container after test execution"
+name: Collect Logs from Docker Container
+description: Collects logs from a Docker container after test execution
 
 inputs:
   log_dir:
@@ -26,7 +26,7 @@ inputs:
       gpdb_src/gpAux/gpdemo/datadirs d pg_log
 
 runs:
-  using: "composite"
+  using: composite
   steps:
     - name: Collect logs
       shell: bash

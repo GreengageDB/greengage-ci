@@ -75,7 +75,7 @@ To integrate this workflow into your pipeline:
           include:
             - target_os: ubuntu
             - target_os: ubuntu
-              target_os_version: "24.04"
+              target_os_version: '24.04'
       permissions:
         contents: read
         packages: write

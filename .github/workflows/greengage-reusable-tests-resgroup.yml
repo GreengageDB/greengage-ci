@@ -60,14 +60,13 @@ jobs:
       IMAGE_SHA: ${{ github.sha }}
       TEST_OS: ${{ inputs.target_os }}
       STATEMENT_MEM: ${{ inputs.version == '7' && '125MB' || '250MB' }}
-      SSH_COMMAND: "ssh qemu-vm"
+      SSH_COMMAND: ssh qemu-vm
 
     steps:
       - name: Setup QEMU
-        run: |
-          set -eux
-          sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y qemu-kvm qemu-utils cloud-image-utils libguestfs-tools openssh-client
+        uses: greengagedb/greengage-ci/.github/actions/apt/install@CI-6639
+        with:
+          packages: qemu-kvm qemu-utils cloud-image-utils libguestfs-tools openssh-client
 
       - name: Download Ubuntu cloud image
         run: |
@@ -81,7 +80,7 @@ jobs:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
           target_os_version: ${{ inputs.target_os_version }}
-          save_tar: "true"
+          save_tar: 'true'
 
       - name: Create env file
         env:

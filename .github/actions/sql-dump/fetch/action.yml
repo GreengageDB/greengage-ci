@@ -35,7 +35,7 @@ outputs:
     description: Path to the extracted SQL dump
     value: ${{ steps.fetch.outputs.sql_dump }}
 runs:
-  using: "composite"
+  using: composite
   steps:
   - name: Fetch SQL Dump
     id: fetch

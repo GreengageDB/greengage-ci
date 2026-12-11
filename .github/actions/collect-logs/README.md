@@ -70,7 +70,7 @@ Example pattern:
   if: always()
   uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
   with:
-    log_path_prefix: "regression_ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_${{ matrix.optimizer }}"
+    log_path_prefix: regression_ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_${{ matrix.optimizer }}
 
 - name: Upload artifacts
   if: always()
