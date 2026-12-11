@@ -1,0 +1,37 @@
+# .github/workflows/check-action-apt-install.yml
+name: Check apt/install action
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - '.github/actions/apt/install/**'
+      - '.github/workflows/check-action-apt-install.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  functional:
+    name: Functional
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+      - name: Uses apt/install action
+        uses: ./.github/actions/apt/install
+        with:
+          packages: greengage6 greengage7
+          add_greengage_repo: 'true'
+      - name: Test installed
+        shell: bash
+        run: |
+          for v in 6 7 ; do
+            /opt/greengagedb/greengage$v/bin/pg_config | grep '^GP_VERSION'
+          done
