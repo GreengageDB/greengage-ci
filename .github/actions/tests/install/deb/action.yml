@@ -176,7 +176,6 @@ runs:
           done
         } >> "$GITHUB_STEP_SUMMARY"
 
-
     - name: Fail if test failed
       if: steps.test.outcome == 'failure'
       shell: bash
