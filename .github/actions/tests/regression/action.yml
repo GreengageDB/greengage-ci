@@ -55,10 +55,9 @@ runs:
       if: always() && inputs.dump_db != ''
       shell: bash
       env:
-        TEST_OS: ${{ inputs.target_os }}
-        TEST_OS_VERSION: ${{ inputs.target_os_version }}
-        LOG_DIR: ${{ inputs.log_dir }}
+        LOG_DIR:  ${{ inputs.log_dir }}
+        DUMP_TAR: ${{ inputs.log_dir }}/${{ inputs.target_os }}${{ inputs.target_os_version }}_postgres_sqldump.tar
       run: |
         mkdir -p "$LOG_DIR" sqldump
         docker cp "regress:/home/gpadmin/sqldump/dump.sql" ./sqldump/dump.sql
-        tar -rf "${LOG_DIR}/${TEST_OS}${TEST_OS_VERSION}_postgres_sqldump.tar" sqldump/dump.sql
+        tar -rf "$DUMP_TAR" sqldump/dump.sql
