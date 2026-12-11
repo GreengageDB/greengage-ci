@@ -6,19 +6,19 @@ on:
   workflow_call:
     inputs:
       version:
-        description: 'Greengage version (7.x only)'
+        description: Greengage version (7.x only)
         required: true
         type: string
       target_os:
-        description: 'Target OS (e.g., ubuntu)'
+        description: Target OS (e.g., ubuntu)
         required: true
         type: string
       target_os_version:
-        description: 'Target OS version (e.g., 24.04)'
+        description: Target OS version (e.g., 24.04)
         required: false
         type: string
         default: ''
-      timeout:
+      test_timeout:
         description: |
           Test timeout in minutes (int, 1–360).
           Normal: 13–16.
@@ -26,14 +26,21 @@ on:
         required: false
         type: number
         default: 30
+      job_timeout:
+        description: |
+          Job timeout in minutes (test_timeout + 10 recommended).
+        required: false
+        type: number
+        default: 40
     secrets:
       ghcr_token:
-        description: 'GitHub token for GHCR access'
+        description: GitHub token for GHCR access
         required: true
 
 jobs:
   optimizer:  # Resource group v2 isolation tests (installcheck-resgroup-v2)
     runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.job_timeout }}
     strategy:
       fail-fast: false
       matrix:
@@ -47,17 +54,17 @@ jobs:
 
     steps:
       - name: Maximize disk space
-        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@v19
+        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6638
 
       - name: Restore & Load SHA image
-        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@v53
+        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6638
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
           target_os_version: ${{ inputs.target_os_version }}
 
       - name: Run resource group v2 tests (optimizer '${{ matrix.optimizer }}')
-        timeout-minutes: ${{ inputs.timeout }}
+        timeout-minutes: ${{ inputs.test_timeout }}
         env:
           TEST_OS: ${{ inputs.target_os }}
           OPTIMIZER: ${{ matrix.optimizer == 'orca' && 'on' || 'off' }}
@@ -74,13 +81,13 @@ jobs:
             -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
             -v /mnt/gpdemo-datadirs:/home/gpadmin/gpdb_src/gpAux/gpdemo/datadirs:rw \
             -v /mnt/testtablespace:/home/gpadmin/gpdb_src/src/test/isolation2/testtablespace:rw \
-            $RESTORE_LOAD_IMAGE /bin/bash <<'EOF'
+            "$RESTORE_LOAD_IMAGE" /bin/bash <<'EOF'
           /home/gpadmin/gpdb_src/concourse/scripts/ic_gpdb_resgroup_v2.bash
           EOF
 
       - name: Collect logs (optimizer '${{ matrix.optimizer }}')
         if: always()
-        uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
+        uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6638
         with:
           log_path_prefix: ${{ env.LOG_NAME }}
           params: |

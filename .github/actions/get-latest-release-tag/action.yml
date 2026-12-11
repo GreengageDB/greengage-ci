@@ -5,15 +5,15 @@ description: Retrieve the latest GitHub release tag for a repository
 
 inputs:
   source_repo:
-    description: 'Source GitHub repository (org/repo)'
+    description: Source GitHub repository (org/repo)
     required: true
   gh_token:
-    description: 'GitHub token to access the source repo'
+    description: GitHub token to access the source repo
     required: true
 
 outputs:
   tag:
-    description: 'Latest release tag'
+    description: Latest release tag
     value: ${{ steps.release.outputs.tag }}
 
 runs:
@@ -24,13 +24,14 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.gh_token }}
+        SOURCE_REPO: ${{ inputs.source_repo }}
       run: |
-        TAG=$(gh release list --repo "${{ inputs.source_repo }}" \
+        TAG=$(gh release list --repo "$SOURCE_REPO" \
           --exclude-drafts --exclude-pre-releases \
           --limit 1 --json tagName -q '.[0].tagName')
         if [ -z "$TAG" ]; then
-          echo "::error::No releases found in ${{ inputs.source_repo }}"
+          echo "::error::No releases found in $SOURCE_REPO"
           exit 1
         fi
-        echo "Latest tag for ${{ inputs.source_repo }}: $TAG"
-        echo "tag=$TAG" >> $GITHUB_OUTPUT
+        echo "Latest tag for $SOURCE_REPO: $TAG"
+        echo "tag=$TAG" >> "$GITHUB_OUTPUT"

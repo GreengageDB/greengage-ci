@@ -1,0 +1,34 @@
+# .github/actions/docker/enable-ipv6/action.yml
+name: Enable Docker IPv6
+description: Configure the Docker daemon to hand out IPv6 addresses to containers, by analogy with the GitLab IPv6 runner image
+
+inputs:
+  fixed-cidr-v6:
+    description: IPv6 subnet Docker assigns to containers (daemon.json "fixed-cidr-v6")
+    required: false
+    default: 2001:db8:1::/64
+
+runs:
+  using: composite
+  steps:
+    - name: Enable IPv6 in Docker daemon
+      shell: bash
+      env:
+        FIXED_CIDR_IPV6: ${{ inputs.fixed-cidr-v6 }}
+      run: |
+        sudo --preserve-env=FIXED_CIDR_IPV6 bash -s <<'EOF'
+          set -e
+          mkdir -p /etc/docker
+          [ -s /etc/docker/daemon.json ] || echo "{}" > /etc/docker/daemon.json
+          yq -i -o=json '.ipv6 = true | .["fixed-cidr-v6"] = strenv(FIXED_CIDR_IPV6)' /etc/docker/daemon.json
+          systemctl restart docker
+        EOF
+    - name: Verify Docker IPv6
+      shell: bash
+      run: |
+        ipv6_addr=$(docker run --rm alpine:3 ip -6 -o addr show dev eth0 scope global | awk '{print $4}')
+        if [ -z "$ipv6_addr" ]; then
+          echo "::error::Docker did not assign a non-link-local IPv6 address to the container"
+          exit 1
+        fi
+        echo "::notice::✅ Container assigned IPv6: $ipv6_addr"

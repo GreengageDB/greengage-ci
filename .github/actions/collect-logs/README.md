@@ -6,26 +6,24 @@ Collects logs from a Docker container after test execution. This action is desig
 
 ```yaml
 - name: Collect logs
-  uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
+  uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6638
 ```
 
 With optional parameters:
 
 ```yaml
 - name: Collect logs
-  uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
+  uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6638
   with:
-    log_dir: '/mnt/logs'
+    log_dir: /mnt/logs
     params: |
       gpAdminLogs d gpAdminLogs
       gpdb_src/gpAux/gpdemo/datadirs d pg_log
 ```
 
-**Recommendation:** Use the current caller workflow tag for stability.
-
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/collect-logs/action.yml@v55
+- `greengagedb/greengage-ci/.github/actions/collect-logs/action.yml@CI-6638
 
 ## Inputs
 
@@ -62,7 +60,7 @@ Example pattern:
 
 ```yaml
 - name: Run tests
-  uses: greengagedb/greengage-ci/.github/actions/tests/regression@v55
+  uses: greengagedb/greengage-ci/.github/actions/tests/regression@CI-6638
   with:
     image: ${{ env.IMAGE }}
     optimizer: ${{ matrix.optimizer }}
@@ -70,9 +68,9 @@ Example pattern:
 
 - name: Collect logs
   if: always()
-  uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
+  uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6638
   with:
-    log_path_prefix: "regression_ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_${{ matrix.optimizer }}"
+    log_path_prefix: regression_ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_${{ matrix.optimizer }}
 
 - name: Upload artifacts
   if: always()

@@ -4,15 +4,15 @@ on:
   workflow_call:
     inputs:
       version:
-        description: 'Version derived from tag (e.g., 6 or 7)'
+        description: Version derived from tag (e.g., 6 or 7)
         required: true
         type: string
       target_os:
-        description: 'Target OS (e.g., ubuntu)'
+        description: Target OS (e.g., ubuntu)
         required: true
         type: string
       target_os_version:
-        description: 'Target OS version (e.g., 24.04)'
+        description: Target OS version (e.g., 24.04)
         required: false
         type: string
         default: ''
@@ -21,18 +21,25 @@ on:
           Artifact name prefix. The full artifact name is constructed as
           {artifact_prefix}-{target_os}{target_os_version}
           (e.g. 'deb-packages-greengage6' -> 'deb-packages-greengage6-ubuntu22.04').
-          Also used as the local directory for downloaded packages.
         required: false
         type: string
-        default: 'Package'
+        default: Package
       test_install:
-        description: 'Test installation package in Docker image <target_os>:<target_os_version>'
+        description: Test installation package in Docker image <target_os>:<target_os_version>
         required: false
         type: boolean
         default: false
+      job_timeout:
+        description: |
+          Job timeout in minutes (int, 1–360).
+          Normal: 8-15.
+          Acceptable: 20.
+        required: false
+        type: number
+        default: 30
     secrets:
       ghcr_token:
-        description: 'GitHub token for GHCR access'
+        description: GitHub token for GHCR access
         required: true
 env:
   MAKE_TARGET: |-
@@ -46,6 +53,7 @@ jobs:
   build-package:
     name: Build package
     runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.job_timeout }}
     steps:
       - name: Login to GHCR
         uses: docker/login-action@v4
@@ -55,7 +63,7 @@ jobs:
           password: ${{ secrets.ghcr_token }}
 
       - name: Restore & Load SHA image
-        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@v25
+        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6638
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
@@ -66,7 +74,7 @@ jobs:
           BUILDER: ghcr.io/${{ github.repository }}/ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}
         run: |
           docker run --rm \
-            -v ./${{ inputs.artifact_prefix }}:/home/gpadmin/gpdb_src/Package \
+            -v "$(pwd)/artifact-dir:/home/gpadmin/gpdb_src/Package" \
             -e BUILDNUMBER=${{ github.run_number }} \
             -e SKIP_UNITTESTS=1 \
             "${BUILDER,,}":${{ github.sha }} \
@@ -75,11 +83,11 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.artifact_prefix }}-${{ inputs.target_os }}${{ inputs.target_os_version || '22.04' }}
-          path: ${{ inputs.artifact_prefix }}
+          path: artifact-dir
 
       - name: Test installation (deb) in Ubuntu
         if: inputs.test_install && inputs.target_os == 'ubuntu'
-        uses: greengagedb/greengage-ci/.github/actions/tests/install/deb@v65
+        uses: greengagedb/greengage-ci/.github/actions/tests/install/deb@CI-6638
         with:
           test_docker: ubuntu:${{ inputs.target_os_version || '22.04' }}
           artifact_name: ${{ inputs.artifact_prefix }}-${{ inputs.target_os }}${{ inputs.target_os_version || '22.04' }}
@@ -89,7 +97,7 @@ jobs:
 
       - name: Test installation (rpm) in Rocky Linux
         if: inputs.test_install && inputs.target_os == 'rockylinux'
-        uses: greengagedb/greengage-ci/.github/actions/tests/install/rpm@v65
+        uses: greengagedb/greengage-ci/.github/actions/tests/install/rpm@CI-6638
         with:
           test_docker: rockylinux:${{ inputs.target_os_version }}
           artifact_name: ${{ inputs.artifact_prefix }}-${{ inputs.target_os }}${{ inputs.target_os_version }}

@@ -8,9 +8,9 @@ workflow run and extracts it on the runner.
 ```yaml
 - name: Fetch SQL dump
   id: sql-dump
-  uses: greengagedb/greengage-ci/.github/actions/sql-dump/fetch@v62
+  uses: greengagedb/greengage-ci/.github/actions/sql-dump/fetch@CI-6638
   with:
-    version: '6'
+    version: 6
     target_os: ubuntu
     target_os_version: '24.04'
 ```
@@ -22,11 +22,9 @@ The extracted dump file is available through the `sql_dump` output:
   run: psql ... < "${{ steps.sql-dump.outputs.sql_dump }}"
 ```
 
-**Recommendation:** Use the current caller workflow tag for stability.
-
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/sql-dump/fetch/action.yml@v62`
+- `greengagedb/greengage-ci/.github/actions/sql-dump/fetch/action.yml@CI-6638`
 
 ## Inputs
 

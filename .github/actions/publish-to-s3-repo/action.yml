@@ -8,7 +8,7 @@ description: >
 
 inputs:
   packages_dir:
-    description: 'Local directory containing the package files to publish'
+    description: Local directory containing the package files to publish
     required: true
   extensions:
     description: >
@@ -16,49 +16,49 @@ inputs:
       packages_dir (e.g. 'deb ddeb'). Extend this once rpm publishing is
       supported (e.g. 'deb ddeb rpm').
     required: false
-    default: 'deb ddeb'
+    default: deb ddeb
   s3_prefix:
     description: >
       Repository path prefix inside the S3 bucket
       (e.g. "ubuntu/22.04/x86_64").
     required: true
   repomanager_image:
-    description: 'Repomanager container image'
+    description: Repomanager container image
     required: false
-    default: 'ghcr.io/greengagedb/repomanager-ng-tool-x86_64:latest'
+    default: ghcr.io/greengagedb/repomanager-ng-tool-x86_64:latest
   aws_bucket:
-    description: 'S3 bucket name'
+    description: S3 bucket name
     required: true
   aws_endpoint_url:
-    description: 'S3 endpoint'
+    description: S3 endpoint
     required: true
   aws_access_key_id:
-    description: 'Access key ID for the S3 bucket'
+    description: Access key ID for the S3 bucket
     required: true
   aws_secret_access_key:
-    description: 'Secret access key for the S3 bucket'
+    description: Secret access key for the S3 bucket
     required: true
   gpg_private_key:
-    description: 'GPG private key (armored) for repository signing'
+    description: GPG private key (armored) for repository signing
     required: true
   apt_codename:
-    description: 'APT codename (e.g. greengagedb, jammy, bullseye)'
+    description: APT codename (e.g. greengagedb, jammy, bullseye)
     required: false
-    default: 'greengagedb'
+    default: greengagedb
   apt_component:
-    description: 'APT component (e.g. main, contrib)'
+    description: APT component (e.g. main, contrib)
     required: false
-    default: 'main'
+    default: main
   ghcr_login:
-    description: 'GHCR login to access repomanager image'
+    description: GHCR login to access repomanager image
     required: true
   ghcr_password:
-    description: 'GitHub Container Registry token (PAT)'
+    description: GitHub Container Registry token (PAT)
     required: true
 
 outputs:
   published:
-    description: '"true" if packages were published, "false" if they were already up to date'
+    description: Is 'true' if packages were published or 'false' if they were already up to date.
     value: ${{ steps.check.outputs.already_published == 'true' && 'false' || steps.rebuild.outputs.published }}
 
 runs:
@@ -112,10 +112,10 @@ runs:
 
         if [ ${#missing[@]} -eq 0 ]; then
           echo "All packages already published - skipping"
-          echo "already_published=true" >> $GITHUB_OUTPUT
+          echo "already_published=true" >> "$GITHUB_OUTPUT"
         else
           echo "Packages queued for publishing: ${missing[*]}"
-          echo "already_published=false" >> $GITHUB_OUTPUT
+          echo "already_published=false" >> "$GITHUB_OUTPUT"
         fi
 
     - name: Import GPG key for repository signing
@@ -136,7 +136,7 @@ runs:
             --export-secret-keys \
             --output "$GNUPGHOME/secring.gpg"
 
-        echo "GNUPGHOME=$GNUPGHOME" >> $GITHUB_ENV
+        echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
 
     - name: Publish packages via repomanager
       id: publish
@@ -152,10 +152,14 @@ runs:
         STORAGE_TYPE:          s3
         S3_PREFIX:             repositories/${{ inputs.s3_prefix }}
         PACKAGES:              ${{ steps.check.outputs.packages }}
+        REPOMANAGER_IMAGE:     ${{ inputs.repomanager_image }}
+        GHCR_LOGIN:            ${{ inputs.ghcr_login }}
+        GHCR_PASSWORD:         ${{ inputs.ghcr_password }}
       run: |
         set -euo pipefail
 
-        export AWS_CONFIG_FILE=$(pwd)/aws-config
+        AWS_CONFIG_FILE="$(pwd)/aws-config"
+        export AWS_CONFIG_FILE
         cat > "$AWS_CONFIG_FILE" << 'EOF'
         [default]
         s3 =
@@ -165,14 +169,14 @@ runs:
         EOF
         echo "AWS_CONFIG_FILE=$AWS_CONFIG_FILE" >> "$GITHUB_ENV"
 
-        echo "${{ inputs.ghcr_password }}" \
-          | docker login ghcr.io -u ${{ inputs.ghcr_login }} --password-stdin
+        echo "$GHCR_PASSWORD" \
+          | docker login ghcr.io -u "$GHCR_LOGIN" --password-stdin
 
         REPOMANAGER="docker run --rm \
           -u $(id -u):$(id -g) \
-          -v $(pwd):/data \
-          -v "${GNUPGHOME}":"${GNUPGHOME}" \
-          -v ${AWS_CONFIG_FILE}:/etc/aws-config \
+          -v "$(pwd):/data" \
+          -v "$GNUPGHOME:$GNUPGHOME" \
+          -v "$AWS_CONFIG_FILE:/etc/aws-config" \
           -e AWS_CONFIG_FILE=/etc/aws-config \
           -e AWS_BUCKET \
           -e AWS_ENDPOINT_URL \
@@ -182,7 +186,7 @@ runs:
           -e APT_COMPONENT \
           -e STORAGE_TYPE \
           -e GNUPGHOME \
-          ${{ inputs.repomanager_image }}"
+          $REPOMANAGER_IMAGE"
 
         packages=()
         while IFS= read -r package; do
@@ -209,6 +213,7 @@ runs:
         AWS_SECRET_ACCESS_KEY: ${{ inputs.aws_secret_access_key }}
         APT_CODENAME:          ${{ inputs.apt_codename }}
         APT_COMPONENT:         ${{ inputs.apt_component }}
+        REPOMANAGER_IMAGE:     ${{ inputs.repomanager_image }}
         STORAGE_TYPE:          s3
         S3_PREFIX:             repositories/${{ inputs.s3_prefix }}
       run: |
@@ -216,9 +221,9 @@ runs:
 
         REPOMANAGER="docker run --rm \
           -u $(id -u):$(id -g) \
-          -v $(pwd):/data \
-          -v "${GNUPGHOME}":"${GNUPGHOME}" \
-          -v ${AWS_CONFIG_FILE}:/etc/aws-config \
+          -v "$(pwd):/data" \
+          -v "$GNUPGHOME:$GNUPGHOME" \
+          -v "$AWS_CONFIG_FILE:/etc/aws-config" \
           -e AWS_CONFIG_FILE=/etc/aws-config \
           -e AWS_BUCKET \
           -e AWS_ENDPOINT_URL \
@@ -228,7 +233,7 @@ runs:
           -e APT_COMPONENT \
           -e STORAGE_TYPE \
           -e GNUPGHOME \
-          ${{ inputs.repomanager_image }}"
+          $REPOMANAGER_IMAGE"
 
         if ! $REPOMANAGER rebuild "$S3_PREFIX"; then
           echo "::error::Failed to rebuild $S3_PREFIX repository metadata"
@@ -236,4 +241,4 @@ runs:
         fi
 
         echo "Repository metadata rebuilt successfully"
-        echo "published=true" >> $GITHUB_OUTPUT
+        echo "published=true" >> "$GITHUB_OUTPUT"

@@ -4,26 +4,26 @@ name: Greengage Reusable Regression Tests on GitHub
 # Environment variables
 env:
   COMPOSE_HTTP_TIMEOUT: 400
-  DOCKER_COMPOSE: "docker compose"
+  DOCKER_COMPOSE: docker compose
 
 # Trigger for reusable workflow
 on:
   workflow_call:
     inputs:
       version:
-        description: 'Greengage version (e.g., 6 or 7)'
+        description: Greengage version (e.g., 6 or 7)
         required: true
         type: string
       target_os:
-        description: 'Target OS (e.g., ubuntu)'
+        description: Target OS (e.g., ubuntu)
         required: true
         type: string
       target_os_version:
-        description: 'Target OS version (e.g., 24.04)'
+        description: Target OS version (e.g., 24.04)
         required: false
         type: string
         default: ''
-      timeout:
+      test_timeout:
         description: |
           Test timeout in minutes (int, 1–360).
           Normal: 87–137.
@@ -31,14 +31,21 @@ on:
         required: false
         type: number
         default: 150
+      job_timeout:
+        description: |
+          Job timeout in minutes (test_timeout + 10 recommended).
+        required: false
+        type: number
+        default: 160
     secrets:
       ghcr_token:
-        description: 'GitHub token for GHCR access'
+        description: GitHub token for GHCR access
         required: true
 
 jobs:
   optimizer:  # Regression tests
     runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.job_timeout }}
     strategy:
       fail-fast: false
       matrix:
@@ -49,13 +56,13 @@ jobs:
       actions: write  # Required for cache and artifact upload
     steps:
       - name: Maximize disk space
-        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@v19
+        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6638
 
       - name: Enable Docker IPv6
-        uses: greengagedb/greengage-ci/.github/actions/enable-docker-ipv6@v51
+        uses: greengagedb/greengage-ci/.github/actions/docker/enable-ipv6@CI-6638
 
       - name: Restore & Load SHA image
-        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@v25
+        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6638
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
@@ -69,18 +76,17 @@ jobs:
           submodules: recursive
 
       - name: Regression tests with optimizer '${{ matrix.optimizer }}'
-        timeout-minutes: ${{ inputs.timeout }}
-        uses: greengagedb/greengage-ci/.github/actions/tests/regression@v49
+        timeout-minutes: ${{ inputs.test_timeout }}
+        uses: greengagedb/greengage-ci/.github/actions/tests/regression@CI-6638
         with:
           image: ghcr.io/${{ github.repository }}/ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}:${{ github.sha }}
           optimizer: ${{ matrix.optimizer }}
           target_os: ${{ inputs.target_os }}
           target_os_version: ${{ inputs.target_os_version }}
-          log_name: regression_ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_${{ matrix.optimizer }}
 
       - name: Collect logs optimizer ${{ matrix.optimizer }}
         if: always()
-        uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
+        uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6638
         with:
           log_path_prefix: regression_ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_${{ matrix.optimizer }}
 

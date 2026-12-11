@@ -1,33 +1,26 @@
 name: Greengage Reusable Behave Tests
 
-# Environment variables
 env:
   COMPOSE_HTTP_TIMEOUT: 400
-  DOCKER_COMPOSE: "docker compose"
+  DOCKER_COMPOSE: docker compose
 
-# Trigger for reusable workflow
 on:
   workflow_call:
     inputs:
       version:
-        description: 'Greengage version (e.g., 6 or 7)'
+        description: Greengage version (e.g., 6 or 7)
         required: true
         type: string
       target_os:
-        description: 'Target OS (e.g., ubuntu)'
+        description: Target OS (e.g., ubuntu)
         required: true
         type: string
       target_os_version:
-        description: 'Target OS version (e.g., 24.04)'
+        description: Target OS version (e.g., 24.04)
         required: false
         type: string
         default: ''
-      python3:
-        description: 'Python3 build argument (ignored)'
-        required: false
-        type: string
-        default: ''
-      timeout:
+      test_timeout:
         description: |
           Test timeout in minutes (int, 1–360).
           Normal: 45–55.
@@ -35,14 +28,21 @@ on:
         required: false
         type: number
         default: 70
+      job_timeout:
+        description: |
+          Job timeout in minutes (test_timeout + 10 recommended).
+        required: false
+        type: number
+        default: 80
     secrets:
       ghcr_token:
-        description: 'GitHub token for GHCR access'
+        description: GitHub token for GHCR access
         required: true
 
 jobs:
   generate-matrix:
     runs-on: ubuntu-24.04
+    timeout-minutes: 1
     outputs:
       run_matrix: ${{ steps.set-matrix.outputs.run_matrix }}
     steps:
@@ -55,44 +55,41 @@ jobs:
 
       - name: Get feature list
         id: set-matrix
+        shell: bash
+        env:
+          OS_NAME: ${{ inputs.target_os }} ${{ inputs.target_os_version || 22.04 }}
         run: |
           behave_tests_dir="gpMgmt/test/behave/mgmt_utils"
           features=$(for f in "$behave_tests_dir"/*.feature; do basename "$f" .feature; done)
 
-          run_array=$(echo "$features" | while IFS= read -r f; do
+          run_array=$(while IFS= read -r f; do
             if ! grep -qE '^@.*\bskip\b' "$behave_tests_dir/$f.feature" 2>/dev/null; then
               echo "\"$f\""
             fi
-          done | jq -s -c '.')
+          done <<<"$features" | jq -s -c '.')
 
-          skip_array=$(echo "$features" | while IFS= read -r f; do
+          skip_array=$(while IFS= read -r f; do
             if grep -qE '^@.*\bskip\b' "$behave_tests_dir/$f.feature" 2>/dev/null; then
               echo "\"$f\""
             fi
-          done | jq -s -c '.')
+          done <<<"$features" | jq -s -c '.')
 
-          echo "run_matrix=$run_array" >> $GITHUB_OUTPUT
+          echo "run_matrix=$run_array" >> "$GITHUB_OUTPUT"
+          {
+            echo "#### Behave tests on $OS_NAME — processing status"
+            # shellcheck disable=SC2016 # `@skip` is a markdown, not a command
+            echo -e '<details>\n<summary>⏭️ Skipped (tagged `@skip`)</summary>\n'
+            jq -r '.[]' <<<"$skip_array" | while read -r f; do echo "- $f"; done
+            echo -e '\n</details>\n'
+            echo -e '<details>\n<summary>✅ Queued for run</summary>\n'
+            jq -r '.[]' <<<"$run_array" | while read -r f; do echo "- $f"; done
+            echo -e '\n</details>\n'
+          } >> "$GITHUB_STEP_SUMMARY"
 
-          echo "### Behave tests on ${{ inputs.target_os }} ${{ inputs.target_os_version }} — processing status" >> $GITHUB_STEP_SUMMARY
-          echo "<details>" >> $GITHUB_STEP_SUMMARY
-          echo '<summary>⏭️ Skipped (tagged `@skip`)</summary>' >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "$skip_array" | jq -r '.[]' | while read -r f; do echo "- $f"; done >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "</details>" >> $GITHUB_STEP_SUMMARY
-
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          echo "<details>" >> $GITHUB_STEP_SUMMARY
-          echo "<summary>✅ Queued for run</summary>" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "$run_array" | jq -r '.[]' | while read -r f; do echo "- $f"; done >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "</details>" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
   behave:
     needs: generate-matrix
     runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.job_timeout }}
     strategy:
       fail-fast: false
       matrix:
@@ -103,13 +100,13 @@ jobs:
       actions: write  # Required for cache and artifact upload
     steps:
       - name: Maximize disk space
-        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@v19
+        uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6638
 
       - name: Enable Docker IPv6
-        uses: greengagedb/greengage-ci/.github/actions/enable-docker-ipv6@v51
+        uses: greengagedb/greengage-ci/.github/actions/docker/enable-ipv6@CI-6638
 
       - name: Restore & Load SHA image
-        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@v25
+        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6638
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
@@ -127,13 +124,13 @@ jobs:
 
       - name: Fetch SQL dump
         if: matrix.feature == 'gpexpand'
-        uses: greengagedb/greengage-ci/.github/actions/sql-dump/fetch@v66
+        uses: greengagedb/greengage-ci/.github/actions/sql-dump/fetch@CI-6638
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
 
       - name: Run Behave feature ${{ matrix.feature }}
-        timeout-minutes: ${{ inputs.timeout }}
+        timeout-minutes: ${{ inputs.test_timeout }}
         env:
           IMAGE: ghcr.io/${{ github.repository }}/ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}:${{ github.sha }}
         run: |
@@ -142,11 +139,10 @@ jobs:
 
       - name: Collect logs ${{ matrix.feature }}
         if: always()
-        uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
+        uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6638
         with:
-          log_path_prefix: "behave_${{ matrix.feature }}"
+          log_path_prefix: behave_${{ matrix.feature }}
 
-      # Upload feature artifacts
       - name: Upload ${{ matrix.feature }} artifacts
         if: always()
         uses: actions/upload-artifact@v7
@@ -166,12 +162,12 @@ jobs:
     needs: behave
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 3
     permissions:
       contents: read  # Explicit for default behavior
       packages: read  # Explicit for GHCR access clarity
       actions: write  # Required for artifact upload
     steps:
-      # Download artifacts from behave jobs
       - name: Download feature artifacts
         uses: actions/download-artifact@v8
         with:
@@ -179,28 +175,15 @@ jobs:
           pattern: behave_*_results
           merge-multiple: true
 
-      # Install Allure CLI
-      - name: Install Allure CLI
-        run: |
-          # Download Allure .deb package
-          curl -o allure_2.34.0-1_all.deb -L https://github.com/allure-framework/allure2/releases/download/2.34.0/allure_2.34.0-1_all.deb
-          # Update package index
-          sudo apt-get update
-          # Install Allure and dependencies
-          sudo apt-get install -y ./allure_2.34.0-1_all.deb
-          # Remove .deb file
-          rm allure_2.34.0-1_all.deb
-          # Verify installation
-          allure --version
+      - name: Allure CLI install
+        uses: greengagedb/greengage-ci/.github/actions/allure/install/deb@CI-6638
 
-      # Generate Allure report
       - name: Generate Allure report
         run: |
           set -e
           cd artifacts
           [ -d allure-results ] && allure generate allure-results -o allure-report --clean || echo "No allure-results to generate report"
 
-      # Upload final artifact
       - name: Upload final artifact
         uses: actions/upload-artifact@v7
         with:

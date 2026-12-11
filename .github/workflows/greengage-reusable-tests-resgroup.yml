@@ -6,24 +6,19 @@ on:
   workflow_call:
     inputs:
       version:
-        description: 'Greengage version (e.g., 6 or 7)'
+        description: Greengage version (e.g., 6 or 7)
         required: true
         type: string
       target_os:
-        description: 'Target OS (e.g., ubuntu)'
+        description: Target OS (e.g., ubuntu)
         required: true
         type: string
       target_os_version:
-        description: 'Target OS version (e.g., 24.04)'
+        description: Target OS version (e.g., 24.04)
         required: false
         type: string
         default: ''
-      python3:
-        description: 'Python3 build argument (ignored)'
-        required: false
-        type: string
-        default: ''
-      timeout:
+      test_timeout:
         description: |
           Test timeout in minutes (int, 1–360).
           Normal: 14–20.
@@ -31,14 +26,21 @@ on:
         required: false
         type: number
         default: 45
+      job_timeout:
+        description: |
+          Job timeout in minutes (test_timeout + 20 recommended).
+        required: false
+        type: number
+        default: 65
     secrets:
       ghcr_token:
-        description: 'GitHub token for GHCR access'
+        description: GitHub token for GHCR access
         required: true
 
 jobs:
   optimizer:
     runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.job_timeout }}
     strategy:
       fail-fast: false
       matrix:
@@ -53,29 +55,27 @@ jobs:
       IMAGE_SHA: ${{ github.sha }}
       TEST_OS: ${{ inputs.target_os }}
       STATEMENT_MEM: ${{ inputs.version == '7' && '125MB' || '250MB' }}
-      SSH_COMMAND: "ssh qemu-vm"
+      SSH_COMMAND: ssh qemu-vm
 
     steps:
       - name: Setup QEMU
-        run: |
-          set -eux
-          sudo apt update
-          sudo DEBIAN_FRONTEND=noninteractive apt install -y qemu-kvm qemu-utils cloud-image-utils libguestfs-tools openssh-client
+        uses: greengagedb/greengage-ci/.github/actions/apt/install@CI-6638
+        with:
+          packages: qemu-kvm qemu-utils cloud-image-utils libguestfs-tools openssh-client
 
       - name: Download Ubuntu cloud image
-        if: steps.cache-qemu.outputs.cache-hit != 'true'
         run: |
           set -eux
           wget -q -O ubuntu-22.04.img \
             https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64.img
 
       - name: Restore & Load SHA image
-        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@v28
+        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6638
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
           target_os_version: ${{ inputs.target_os_version }}
-          save_tar: "true"
+          save_tar: 'true'
 
       - name: Create env file
         env:
@@ -84,7 +84,7 @@ jobs:
         run: |
           mkdir vm-home
 
-          export IMAGE=${IMAGE_REPO,,}/${IMAGE_NAME}:${IMAGE_SHA}
+          export IMAGE=${IMAGE_REPO,,}/$IMAGE_NAME:$IMAGE_SHA
 
           cat > vm-home/.env.tests <<EOF
           CI=true
@@ -133,7 +133,7 @@ jobs:
           mkdir -p vm-work
 
           # Move image to VM Home folder
-          mv ${IMAGE_FILE} vm-home/
+          mv "$IMAGE_FILE" vm-home/
 
           # Copy virtual disk to VM Work folder
           cp ubuntu-22.04.img vm-work/vm-disk.qcow2
@@ -216,7 +216,7 @@ jobs:
             HostName 127.0.0.1
             Port 2222
             User root
-            IdentityFile ${GITHUB_WORKSPACE}/vm-work/id_rsa
+            IdentityFile $GITHUB_WORKSPACE/vm-work/id_rsa
             StrictHostKeyChecking no
           EOF
           chmod 600 ~/.ssh/config
@@ -231,24 +231,24 @@ jobs:
           ' || { echo "Timeout reached: SSH is not available"; exit 1; }
 
           EXIT_CODE=0
-          ${SSH_COMMAND} "echo 'Waiting for cloud-init to be done...' && sudo cloud-init status --wait" || EXIT_CODE=$?
+          $SSH_COMMAND "echo 'Waiting for cloud-init to be done...' && sudo cloud-init status --wait" || EXIT_CODE=$?
           if [[ "$EXIT_CODE" -eq 2 ]]; then echo "cloud-init status check has some warnings!"; exit 0; fi
           exit $EXIT_CODE
 
       - name: Run resgorup tests
-        timeout-minutes: ${{ inputs.timeout }}
+        timeout-minutes: ${{ inputs.test_timeout }}
         run: |
-          ${SSH_COMMAND} "cd /home/gpadmin \
+          $SSH_COMMAND "cd /home/gpadmin \
                           && export \$(cat .env.tests | xargs) \
                           && bash ci/scripts/run_resgroup_test.bash"
 
       - name: Collect logs
         if: always()
-        uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
+        uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6638
         with:
-          log_dir: '/logs'
-          log_path_prefix: 'ggdb_test'
-          docker_host: 'ssh://qemu-vm'
+          log_dir: /logs
+          log_path_prefix: ggdb_test
+          docker_host: ssh://qemu-vm
 
       - name: Normalize permissions
         if: always()
@@ -270,21 +270,21 @@ jobs:
         if: always()
         run: |
           set -e
-          PIDFILE=vm-work/qemu.pid
-          if [ -f $PIDFILE ]; then
+          pidfile=vm-work/qemu.pid
+          if [ -f $pidfile ]; then
             # Read PID safely
-            pid=$(cat $PIDFILE) && {
+            pid=$(cat $pidfile) && {
               # Graceful shutdown first
-              sudo kill $pid 2>/dev/null || true
+              sudo kill "$pid" 2>/dev/null || true
               sleep 3
               # Check if process still exists with the same PID and name
-              if ps -p $pid >/dev/null && [ "$(ps -p $pid -o comm=)" = "qemu-system-x86" ]; then
+              if ps -p "$pid" >/dev/null && [ "$(ps -p "$pid" -o comm=)" = "qemu-system-x86" ]; then
                 echo "Force killing QEMU process $pid"
-                sudo kill -9 $pid 2>/dev/null || true
+                sudo kill -9 "$pid" 2>/dev/null || true
               fi
             }
             # Cleanup PID file
-            rm -f $PIDFILE
+            rm -f $pidfile
           fi
           # Additional cleanup
           sudo pkill -f "qemu-system-x86_64" || true
