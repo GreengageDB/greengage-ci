@@ -19,8 +19,6 @@ Tests RPM package installation inside a Docker container.
     summary: 'true'                               # Optional (default)
 ```
 
-**Recommendation:** Use the current caller workflow tag for stability.
-
 ## Actual version
 
 - `greengagedb/greengage-ci/.github/actions/tests/install/rpm/action.yml@v65`

@@ -22,8 +22,6 @@ The extracted dump file is available through the `sql_dump` output:
   run: psql ... < "${{ steps.sql-dump.outputs.sql_dump }}"
 ```
 
-**Recommendation:** Use the current caller workflow tag for stability.
-
 ## Actual version
 
 - `greengagedb/greengage-ci/.github/actions/sql-dump/fetch/action.yml@v62`

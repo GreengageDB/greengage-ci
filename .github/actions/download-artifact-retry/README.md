@@ -13,8 +13,6 @@ Downloads a workflow artifact and retries once if the first attempt fails.
     retry-delay: '10'             # Optional (default)
 ```
 
-**Recommendation:** Use the current caller workflow tag for stability.
-
 ## Actual version
 
 - `greengagedb/greengage-ci/.github/actions/download-artifact-retry/action.yml@v65`

@@ -21,8 +21,6 @@ With optional parameters:
       gpdb_src/gpAux/gpdemo/datadirs d pg_log
 ```
 
-**Recommendation:** Use the current caller workflow tag for stability.
-
 ## Actual version
 
 - `greengagedb/greengage-ci/.github/actions/collect-logs/action.yml@v55

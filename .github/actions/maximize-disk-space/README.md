@@ -9,8 +9,6 @@ Frees up disk space on GitHub Actions runners by removing unused tools and reloc
   uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6639 # Strongly recommended use current caller workflow tag!
 ```
 
-**Recommendation:** Use the current caller workflow tag for stability.
-
 ## Actual version
 
 - `greengagedb/greengage-ci/.github/actions/maximize-disk-space/action.yml@CI-6639`

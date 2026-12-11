@@ -13,8 +13,6 @@ Restores a Docker image tarball from cache (or pulls from GHCR) and loads it int
     target_os_version: '22.04'
 ```
 
-**Recommendation:** Use the current caller workflow tag for stability.
-
 ## Actual version
 
 - `greengagedb/greengage-ci/.github/actions/restore-load-image/action.yml@v53`
