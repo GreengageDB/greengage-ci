@@ -85,7 +85,7 @@ jobs:
       - name: Verify outcome (${{ matrix.expect }})
         shell: bash
         env:
-          ACTUAL_OUTCOME: ${{ steps.action_default.outcome || steps.action_custom.outcome }}
+          ACTUAL_OUTCOME: ${{ matrix.cidr == 'default' && steps.action_default.outcome || steps.action_custom.outcome }}
           EXPECTED_OUTCOME: ${{ matrix.expect }}
         run: |
           echo "Expected: $EXPECTED_OUTCOME, Actual: $ACTUAL_OUTCOME"
