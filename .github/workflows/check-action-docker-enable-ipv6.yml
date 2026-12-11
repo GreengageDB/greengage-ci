@@ -1,0 +1,103 @@
+# .github/workflows/check-action-docker-enable-ipv6.yml
+name: Check docker/enable-ipv6 action
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - '.github/actions/docker/enable-ipv6/**'
+      - '.github/workflows/check-action-docker-enable-ipv6.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  functional:
+    name: Functional - ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # All scenarios start with a missing file. This matches the clean runner state.
+          - name: missing file, default CIDR
+            daemon_state: missing
+            cidr: default
+            expect: success
+          - name: missing file, custom CIDR
+            daemon_state: missing
+            cidr: fd00:dead:beef::/64
+            expect: success
+          - name: missing file, invalid CIDR
+            daemon_state: missing
+            cidr: invalid_cidr
+            expect: failure
+          # This scenario tests the fallback for an empty file.
+          - name: empty file, default CIDR
+            daemon_state: empty
+            cidr: default
+            expect: success
+          # This scenario tests the merge with an existing file.
+          - name: existing file, default CIDR
+            daemon_state: existing
+            cidr: default
+            expect: success
+
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      - name: Setup daemon.json (${{ matrix.daemon_state }})
+        shell: bash
+        run: |
+          sudo mkdir -p /etc/docker
+          case "${{ matrix.daemon_state }}" in
+            missing)
+              sudo rm -f /etc/docker/daemon.json
+              ;;
+            empty)
+              sudo truncate -s 0 /etc/docker/daemon.json
+              ;;
+            existing)
+              echo '{"debug": true, "log-level": "warn"}' | sudo tee /etc/docker/daemon.json > /dev/null
+              ;;
+          esac
+
+      - name: Uses docker/enable-ipv6 (default)
+        if: matrix.cidr == 'default'
+        id: action_default
+        continue-on-error: true
+        uses: ./.github/actions/docker/enable-ipv6
+
+      - name: Uses docker/enable-ipv6 (${{ matrix.cidr }})
+        if: matrix.cidr != 'default'
+        id: action_custom
+        continue-on-error: true
+        uses: ./.github/actions/docker/enable-ipv6
+        with:
+          fixed-cidr-v6: ${{ matrix.cidr }}
+
+      - name: Verify outcome (${{ matrix.expect }})
+        shell: bash
+        env:
+          ACTUAL_OUTCOME: ${{ steps.action_default.outcome || steps.action_custom.outcome }}
+          EXPECTED_OUTCOME: ${{ matrix.expect }}
+        run: |
+          echo "Expected: $EXPECTED_OUTCOME, Actual: $ACTUAL_OUTCOME"
+          if [ "$ACTUAL_OUTCOME" != "$EXPECTED_OUTCOME" ]; then
+            echo "::error::Action did not behave as expected."
+            exit 1
+          fi
+
+      - name: Verify daemon.json merge (success only)
+        if: matrix.expect == 'success' && matrix.daemon_state == 'existing'
+        shell: bash
+        run: |
+          grep -q '"debug": true' /etc/docker/daemon.json
+          grep -q '"log-level": "warn"' /etc/docker/daemon.json
+          grep -q '"ipv6": true' /etc/docker/daemon.json
