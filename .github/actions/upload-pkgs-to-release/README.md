@@ -4,7 +4,7 @@ This composite GitHub Action orchestrates the package release process by coordin
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release/action.yml@v45`
+- `greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release/action.yml@CI-6639`
 
 ## Workflow Coordination Model
 
@@ -69,7 +69,7 @@ jobs:
       actions: read
     steps:
       - name: Upload packages to release
-        uses: greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release@v45
+        uses: greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release@CI-6639
         with:
           workflow_for_waiting: Greengage PXF CI
           target_os:            ${{ matrix.target_os }}

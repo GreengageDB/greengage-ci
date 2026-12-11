@@ -4,7 +4,7 @@ This workflow runs Behave test suites for the Greengage project in a containeriz
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-behave.yml@v66`
+- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-behave.yml@CI-6639`
 
 ## Purpose
 
@@ -72,7 +72,7 @@ To integrate this workflow into your pipeline:
         contents: read
         packages: read
         actions: write
-      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-behave.yml@v66
+      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-behave.yml@CI-6639
       with:
         version: 7
         target_os: ubuntu
@@ -96,7 +96,7 @@ To integrate this workflow into your pipeline:
         contents: read
         packages: read
         actions: write
-      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-behave.yml@v66
+      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-behave.yml@CI-6639
       with:
         version: 6
         target_os: ${{ matrix.target_os }}

@@ -106,7 +106,7 @@ jobs:
         uses: greengagedb/greengage-ci/.github/actions/docker/enable-ipv6@CI-6639
 
       - name: Restore & Load SHA image
-        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@v25
+        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6639
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
@@ -124,7 +124,7 @@ jobs:
 
       - name: Fetch SQL dump
         if: matrix.feature == 'gpexpand'
-        uses: greengagedb/greengage-ci/.github/actions/sql-dump/fetch@v66
+        uses: greengagedb/greengage-ci/.github/actions/sql-dump/fetch@CI-6639
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
@@ -139,7 +139,7 @@ jobs:
 
       - name: Collect logs ${{ matrix.feature }}
         if: always()
-        uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
+        uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6639
         with:
           log_path_prefix: behave_${{ matrix.feature }}
 

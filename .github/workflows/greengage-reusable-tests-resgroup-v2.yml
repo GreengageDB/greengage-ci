@@ -57,7 +57,7 @@ jobs:
         uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6639
 
       - name: Restore & Load SHA image
-        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@v53
+        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6639
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
@@ -87,7 +87,7 @@ jobs:
 
       - name: Collect logs (optimizer '${{ matrix.optimizer }}')
         if: always()
-        uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
+        uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6639
         with:
           log_path_prefix: ${{ env.LOG_NAME }}
           params: |

@@ -6,7 +6,7 @@ Restores a Docker image tarball from cache (or pulls from GHCR) and loads it int
 
 ```yaml
 - name: Restore and load Docker image
-  uses: greengagedb/greengage-ci/.github/actions/restore-load-image@v53
+  uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6639
   with:
     version: 6
     target_os: ubuntu
@@ -15,7 +15,7 @@ Restores a Docker image tarball from cache (or pulls from GHCR) and loads it int
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/restore-load-image/action.yml@v53`
+- `greengagedb/greengage-ci/.github/actions/restore-load-image/action.yml@CI-6639`
 
 ## Inputs
 
@@ -38,7 +38,7 @@ Real-world example — used by the `pg_upgrade` test job to derive a name for th
 
 ```yaml
 - name: Restore & Load SHA image
-  uses: greengagedb/greengage-ci/.github/actions/restore-load-image@v53
+  uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6639
   with:
     version: 7
     target_os: ubuntu

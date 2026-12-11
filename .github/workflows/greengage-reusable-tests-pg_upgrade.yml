@@ -63,7 +63,7 @@ jobs:
         uses: greengagedb/greengage-ci/.github/actions/maximize-disk-space@CI-6639
 
       - name: Restore & Load SHA image
-        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@v53
+        uses: greengagedb/greengage-ci/.github/actions/restore-load-image@CI-6639
         with:
           version: ${{ inputs.version }}
           target_os: ${{ inputs.target_os }}
@@ -76,7 +76,7 @@ jobs:
 
       - name: Fetch SQL dump
         id: sql-dump
-        uses: greengagedb/greengage-ci/.github/actions/sql-dump/fetch@v54
+        uses: greengagedb/greengage-ci/.github/actions/sql-dump/fetch@CI-6639
         with:
           version: 6
 
@@ -116,7 +116,7 @@ jobs:
 
       - name: Collect logs
         if: always()
-        uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
+        uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6639
         with:
           log_path_prefix: pg_upgrade_ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_logs
           params: |
@@ -127,7 +127,7 @@ jobs:
 
       - name: Collect diffs and dumps
         if: failure()
-        uses: greengagedb/greengage-ci/.github/actions/collect-logs@v55
+        uses: greengagedb/greengage-ci/.github/actions/collect-logs@CI-6639
         with:
           log_path_prefix: pg_upgrade_ggdb${{ inputs.version }}_${{ inputs.target_os }}${{ inputs.target_os_version }}_dumps
           params: |

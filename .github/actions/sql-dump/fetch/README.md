@@ -8,7 +8,7 @@ workflow run and extracts it on the runner.
 ```yaml
 - name: Fetch SQL dump
   id: sql-dump
-  uses: greengagedb/greengage-ci/.github/actions/sql-dump/fetch@v62
+  uses: greengagedb/greengage-ci/.github/actions/sql-dump/fetch@CI-6639
   with:
     version: 6
     target_os: ubuntu
@@ -24,7 +24,7 @@ The extracted dump file is available through the `sql_dump` output:
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/sql-dump/fetch/action.yml@v62`
+- `greengagedb/greengage-ci/.github/actions/sql-dump/fetch/action.yml@CI-6639`
 
 ## Inputs
 

@@ -199,7 +199,7 @@ jobs:
 
       - name: Publish to S3 repository
         id: publish
-        uses: greengagedb/greengage-ci/.github/actions/publish-to-s3-repo@v52
+        uses: greengagedb/greengage-ci/.github/actions/publish-to-s3-repo@CI-6639
         with:
           packages_dir:          downloaded-packages
           extensions:            ${{ env.PACKAGE_EXTENSIONS }}

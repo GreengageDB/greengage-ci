@@ -20,7 +20,7 @@ jobs:
       actions: read
     steps:
       - name: Upload packages to release
-        uses: greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release@v45
+        uses: greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release@CI-6639
         with:
           target_os:         ubuntu
           extensions:        deb ddeb
