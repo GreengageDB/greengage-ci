@@ -226,7 +226,7 @@ jobs:
 
           greengage_versions=$(jq -r --arg os "${os_name}/${os_version}" '.[$os] // empty' <<< "$GREENGAGE_VERSIONS_BY_OS")
           if [ -z "$greengage_versions" ]; then
-            echo "::notice::Skipping install test for '${S3_PREFIX}': no greengage version mapped to this OS"
+            echo "::notice::Skipping install test for '$S3_PREFIX': no greengage version mapped to this OS"
             exit 0
           fi
 
@@ -238,18 +238,18 @@ jobs:
           done
 
           if [ ${#packages[@]} -eq 0 ]; then
-            echo "::notice::No .deb packages to install-test for '${S3_PREFIX}'"
+            echo "::notice::No .deb packages to install-test for '$S3_PREFIX'"
             exit 0
           fi
 
           sudo install -d -m 0755 /etc/apt/keyrings
-          curl -fsSL "${GREENGAGE_REPO_URL}/repositories/gpg" | \
+          curl -fsSL "$GREENGAGE_REPO_URL/repositories/gpg" | \
             sudo gpg --batch --no-tty --dearmor -o /etc/apt/keyrings/greengagedb.gpg
 
           test_install() {
             local install_list=("$@")
 
-            echo "Testing install of: ${install_list[*]} (from ${GREENGAGE_REPO_URL}, ubuntu:${os_version})"
+            echo "Testing install of: ${install_list[*]} (from $GREENGAGE_REPO_URL, ubuntu:${os_version})"
 
             docker run --rm \
               -v /etc/apt/keyrings/greengagedb.gpg:/etc/apt/keyrings/greengagedb.gpg:ro \
@@ -262,7 +262,7 @@ jobs:
                 apt-get update -o Acquire::https::Verify-Peer=false -q
                 apt-get install -y ca-certificates
 
-                echo "deb [signed-by=/etc/apt/keyrings/greengagedb.gpg] ${GREENGAGE_REPO_URL}/repositories/ubuntu/${OS_VERSION}/x86_64 greengagedb main" \
+                echo "deb [signed-by=/etc/apt/keyrings/greengagedb.gpg] $GREENGAGE_REPO_URL/repositories/ubuntu/$OS_VERSION/x86_64 greengagedb main" \
                   > /etc/apt/sources.list.d/greengagedb.list
 
                 apt-get update -q

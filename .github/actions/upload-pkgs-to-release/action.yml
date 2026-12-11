@@ -152,7 +152,7 @@ runs:
           for f in "${files[@]}"; do
             base="${f%."$ext"}"
             arch="${base##*_}"
-            mv "${base%_"$arch"}"{,"~${REVISION}"}"_${arch}.${ext}"
+            mv "${base%_"$arch"}"{,"~$REVISION"}"_${arch}.${ext}"
             f="${base%_"$arch"}~${REVISION}_${arch}.${ext}"
 
             echo "Uploading $f"

@@ -48,9 +48,9 @@ runs:
         set -eux
         mkdir summary
         if [ ! -f /etc/apt/keyrings/greengagedb.gpg ]; then
-          curl -fsSL "${GREENGAGE_REPO_URL}/repositories/gpg" 2>summary/curl.err | \
+          curl -fsSL "$GREENGAGE_REPO_URL/repositories/gpg" 2>summary/curl.err | \
             sudo gpg --batch --no-tty --dearmor -o /etc/apt/keyrings/greengagedb.gpg 1>>summary/gpg.log 2>>summary/gpg.err || \
-            (echo -e "#### ❌ Error: ${GREENGAGE_REPO_URL} GPG installation\n$(cat summary/curl.err summary/gpg.{err,log})\n\n" > summary/SUMMARY.md ; exit 1)
+            (echo -e "#### ❌ Error: $GREENGAGE_REPO_URL GPG installation\n$(cat summary/curl.err summary/gpg.{err,log})\n\n" > summary/SUMMARY.md ; exit 1)
         fi
 
         docker run --rm \
@@ -70,18 +70,18 @@ runs:
             if [ "$ADD_GREENGAGE_REPO" = "true" ]; then
               OS_VERSION=$(. /etc/os-release && echo $VERSION_ID)
               echo "deb [signed-by=/etc/apt/keyrings/greengagedb.gpg] \
-                ${GREENGAGE_REPO_URL}/repositories/ubuntu/${OS_VERSION}/x86_64 \
+                $GREENGAGE_REPO_URL/repositories/ubuntu/$OS_VERSION/x86_64 \
                 greengagedb main" \
                 > /etc/apt/sources.list.d/greengagedb.list
             fi
 
             eval "$PRE_INSTALL_COMMANDS" 2>/summary/pre-insatll.err || \
-              (echo -e "#### ❌ Error: pre-insatll commands\n\n\`\`\`bash\n${PRE_INSTALL_COMMANDS}\n\`\`\`\n\n\`\`\`\n$(cat /summary/pre-insatll.err)\n\`\`\`\n\n" >> /summary/SUMMARY.md ; exit 1)
+              (echo -e "#### ❌ Error: pre-insatll commands\n\n\`\`\`bash\n$PRE_INSTALL_COMMANDS\n\`\`\`\n\n\`\`\`\n$(cat /summary/pre-insatll.err)\n\`\`\`\n\n" >> /summary/SUMMARY.md ; exit 1)
             apt-get update -q
             apt-get install -y /deb-packages/*.deb  1>/summary/apt-install.log 2>/summary/apt-install.err || \
               (echo -e "#### ❌ Error: \`apt-get install -y /deb-packages/*.deb\`\n\n\`\`\`\n$(cat /summary/apt-install.{log,err})\n\`\`\`\n\n" >> /summary/SUMMARY.md ; exit 1)
             eval "$VERIFY_COMMANDS" 2>/summary/verify-commands.err || \
-              (echo -e "#### ❌ Error: verify commands\n\n\`\`\`bash\n${VERIFY_COMMANDS}\n\`\`\`\n\n\`\`\`\n$(cat /summary/verify-commands.err)\n\`\`\`\n\n" >> /summary/SUMMARY.md ; exit 1)
+              (echo -e "#### ❌ Error: verify commands\n\n\`\`\`bash\n$VERIFY_COMMANDS\n\`\`\`\n\n\`\`\`\n$(cat /summary/verify-commands.err)\n\`\`\`\n\n" >> /summary/SUMMARY.md ; exit 1)
 
             for deb in /deb-packages/*.deb; do
               pkg=$(dpkg-deb -f "$deb" Package)
@@ -114,9 +114,9 @@ runs:
           echo "</details>"
         }
         {
-          echo -e "### Deb installation summary: \`${TEST_DOCKER}\`\n\n"
+          echo -e "### Deb installation summary: \`$TEST_DOCKER`\n\n"
           echo -e "$(cat summary/SUMMARY.md)\n\n"
-          echo -e "#### Download [installation summary](${ARTIFACT_URL}) for \`${ARTIFACT_NAME}\`\n\n"
+          echo -e "#### Download [installation summary]($ARTIFACT_URL) for \`$ARTIFACT_NAME\`\n\n"
 
           shopt -s nullglob
 

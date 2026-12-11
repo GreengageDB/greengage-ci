@@ -89,7 +89,7 @@ jobs:
         run: |
           mkdir vm-home
 
-          export IMAGE=${IMAGE_REPO,,}/${IMAGE_NAME}:${IMAGE_SHA}
+          export IMAGE=${IMAGE_REPO,,}/$IMAGE_NAME:$IMAGE_SHA
 
           cat > vm-home/.env.tests <<EOF
           CI=true
@@ -138,7 +138,7 @@ jobs:
           mkdir -p vm-work
 
           # Move image to VM Home folder
-          mv "${IMAGE_FILE}" vm-home/
+          mv "$IMAGE_FILE" vm-home/
 
           # Copy virtual disk to VM Work folder
           cp ubuntu-22.04.img vm-work/vm-disk.qcow2
@@ -221,7 +221,7 @@ jobs:
             HostName 127.0.0.1
             Port 2222
             User root
-            IdentityFile ${GITHUB_WORKSPACE}/vm-work/id_rsa
+            IdentityFile $GITHUB_WORKSPACE/vm-work/id_rsa
             StrictHostKeyChecking no
           EOF
           chmod 600 ~/.ssh/config
@@ -236,14 +236,14 @@ jobs:
           ' || { echo "Timeout reached: SSH is not available"; exit 1; }
 
           EXIT_CODE=0
-          ${SSH_COMMAND} "echo 'Waiting for cloud-init to be done...' && sudo cloud-init status --wait" || EXIT_CODE=$?
+          $SSH_COMMAND "echo 'Waiting for cloud-init to be done...' && sudo cloud-init status --wait" || EXIT_CODE=$?
           if [[ "$EXIT_CODE" -eq 2 ]]; then echo "cloud-init status check has some warnings!"; exit 0; fi
           exit $EXIT_CODE
 
       - name: Run resgorup tests
         timeout-minutes: ${{ inputs.test_timeout }}
         run: |
-          ${SSH_COMMAND} "cd /home/gpadmin \
+          $SSH_COMMAND "cd /home/gpadmin \
                           && export \$(cat .env.tests | xargs) \
                           && bash ci/scripts/run_resgroup_test.bash"
 

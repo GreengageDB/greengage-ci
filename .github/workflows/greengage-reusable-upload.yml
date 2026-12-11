@@ -115,7 +115,7 @@ jobs:
             TAG="${TAG//[!a-zA-Z0-9._-]/_}"
 
             LATEST_SEMANTIC_TAG=$(git tag --merged HEAD --sort=version:refname \
-              | grep -E "^${VERSION}\.[0-9]+\.[0-9]+$" | tail -n 1)
+              | grep -E "^$VERSION\.[0-9]+\.[0-9]+$" | tail -n 1)
             LATEST_SEMANTIC_TAG="${LATEST_SEMANTIC_TAG//[!a-zA-Z0-9._-]/_}"
 
             if [[ "$TAG" == "$LATEST_SEMANTIC_TAG" ]]; then
