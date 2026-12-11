@@ -26,7 +26,7 @@ runs:
     - name: Verify Docker IPv6
       shell: bash
       run: |
-        ipv6_addr=$(docker run --rm ubuntu:24.04 ip -6 -o addr show dev eth0 scope global | awk '{print $4}')
+        ipv6_addr=$(docker run --rm alpine:3 ip -6 -o addr show dev eth0 scope global | awk '{print $4}')
         if [ -z "$ipv6_addr" ]; then
           echo "::error::Docker did not assign a non-link-local IPv6 address to the container"
           exit 1
