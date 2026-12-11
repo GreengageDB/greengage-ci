@@ -35,8 +35,6 @@ jobs:
         run: allure generate allure-results -o allure-report --clean
 ```
 
-Replace `<ref>` with a tag, a branch name, or a full commit SHA.
-
 The command `allure` is available in all steps after the action.
 It is available in the same job, not in the same step.
 
