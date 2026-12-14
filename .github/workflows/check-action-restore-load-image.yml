@@ -15,6 +15,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  IMAGE_NAME: ggdb0_dummyos00.00
+
 jobs:
   setup:
     name: Setup dummy image
@@ -38,16 +41,9 @@ jobs:
       - name: Setup Dummy Image name and Dockerfile
         env:
           image_repo: ghcr.io/${{ github.repository }}
-          image_name: ggdb0_dummyos00.00
         run: |
-          cat <<'EOF' > Dockerfile
-          FROM scratch
-          COPY Dockerfile /Dockerfile
-          EOF
-          cat <<EOE >> "$GITHUB_ENV"
-          IMAGE=${image_repo,,}/${image_name}
-          IMAGE_NAME=${image_name}
-          EOE
+          echo -e "FROM scratch\nCOPY Dockerfile /Dockerfile" > Dockerfile
+          echo "IMAGE=${image_repo,,}/${IMAGE_NAME}" >> "$GITHUB_ENV"
 
       - name: Build and push Dummy image
         uses: docker/build-push-action@v7
@@ -92,31 +88,12 @@ jobs:
     permissions:
       packages: write
     steps:
-      - name: Determine Dummy Image name
-        env:
-          image_repo: ghcr.io/${{ github.repository }}
-          image_name: ggdb0_dummyos00.00
-        run: |
-          cat <<EOE >> "$GITHUB_ENV"
-          IMAGE=${image_repo,,}/${image_name}
-          IMAGE_NAME=${image_name}
-          EOE
-
       - name: Delete package version
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          VERSION_ID=$(gh api "/orgs/${GITHUB_REPOSITORY_OWNER}/packages/container/${IMAGE_NAME}/versions" \
-            --jq ".[] | select(.metadata.container.tags[]? == \"${{ github.sha }}\") | .id")
-
-          if [ -z "$VERSION_ID" ]; then
-            echo "::error::Image with tag ${{ github.sha }} not found in GHCR. Cleanup failed."
-            exit 1
-          fi
-
-          echo "Deleting version $VERSION_ID..."
-          gh api -X DELETE "/orgs/${GITHUB_REPOSITORY_OWNER}/packages/container/${IMAGE_NAME}/versions/$VERSION_ID"
+          gh api -X DELETE "/orgs/${GITHUB_REPOSITORY_OWNER}/packages/container/${IMAGE_NAME}"
           echo "::notice::Image deleted from GHCR."
 
   test-fallback:
