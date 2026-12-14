@@ -35,7 +35,7 @@ runs:
 
     - name: Restore SHA image from cache
       if: steps.pull.outcome == 'failure'
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@v6
       with:
         path: ${{ env.IMAGE_NAME }}_${{ github.sha }}.tar
         key:  ${{ env.IMAGE_NAME }}_${{ github.sha }}
