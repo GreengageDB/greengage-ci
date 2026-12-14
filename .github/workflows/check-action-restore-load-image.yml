@@ -1,0 +1,135 @@
+# .github/workflows/check-action-restore-load-image.yml
+name: Check restore-load-image action
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - '.github/actions/restore-load-image/**'
+      - '.github/workflows/check-action-restore-load-image.yml'
+      - '.github/workflows/check-action-restore-load-image-job.yml'
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  setup:
+    name: Setup dummy image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
+      actions: write
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Dummy Image name and Dockerfile
+        env:
+          image_repo: ghcr.io/${{ github.repository }}
+          image_name: dummydb9_dummyos1.0
+        run: |
+          echo "FROM scratch" > Dockerfile
+          cat <<EOE >> "$GITHUB_ENV"
+          IMAGE=${image_repo,,}/${image_name}
+          IMAGE_NAME=${image_name}
+          EOE
+
+      - name: Build and push Dummy image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          load: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+
+      - name: Save SHA image
+        run: docker save "$IMAGE:${{ github.sha }}" > "${IMAGE_NAME}_${{ github.sha }}.tar"
+
+      - name: Cache SHA image
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.IMAGE_NAME }}_${{ github.sha }}.tar
+          key:  ${{ env.IMAGE_NAME }}_${{ github.sha }}
+
+  test-pull:
+    name: Test pull from GHCR
+    needs: setup
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        save_tar: ['false', 'true']
+    uses: ./.github/workflows/check-action-restore-load-image-job.yml
+    with:
+      version: 9
+      target_os: dummyos
+      target_os_version: '1.0'
+      save_tar: ${{ matrix.save_tar }}
+
+  cleanup-ghcr:
+    name: Delete image from GHCR
+    needs: test-pull
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - name: Determine Dummy Image name
+        env:
+          image_repo: ghcr.io/${{ github.repository }}
+          image_name: dummydb9_dummyos1.0
+        run: |
+          cat <<EOE >> "$GITHUB_ENV"
+          IMAGE=${image_repo,,}/${image_name}
+          IMAGE_NAME=${image_name}
+          EOE
+
+      - name: Delete package version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          VERSION_ID=$(gh api "/orgs/${GITHUB_REPOSITORY_OWNER}/packages/container/${IMAGE_NAME}/versions" \
+            --jq ".[] | select(.metadata.container.tags[]? == \"${{ github.sha }}\") | .id")
+
+          if [ -z "$VERSION_ID" ]; then
+            echo "::error::Image with tag ${{ github.sha }} not found in GHCR. Cleanup failed."
+            exit 1
+          fi
+
+          echo "Deleting version $VERSION_ID..."
+          gh api -X DELETE "/orgs/${GITHUB_REPOSITORY_OWNER}/packages/container/${IMAGE_NAME}/versions/$VERSION_ID"
+          echo "::notice::Image deleted from GHCR."
+
+  test-fallback:
+    name: Test fallback from cache
+    needs: cleanup-ghcr
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        save_tar: ['false', 'true']
+    uses: ./.github/workflows/check-action-restore-load-image-job.yml
+    with:
+      version: 9
+      target_os: dummyos
+      target_os_version: '1.0'
+      save_tar: ${{ matrix.save_tar }}
