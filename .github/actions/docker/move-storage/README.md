@@ -21,6 +21,7 @@ Relocates Docker storage to `/mnt/docker` if `/mnt` is on a different volume. Th
    - Docker already uses `/mnt/docker`.
    - `/mnt` and the current Docker directory are on the same volume.
 4. **Moves the data.** If a move is necessary, the action stops Docker, moves the directory to `/mnt/docker`, and starts Docker.
+5. **Updates Docker configuration.** It adds the `data-root` setting to `/etc/docker/daemon.json` to point to `/mnt/docker`.
 
 ## When to use this
 

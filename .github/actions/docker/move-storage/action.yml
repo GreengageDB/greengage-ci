@@ -11,7 +11,6 @@ runs:
           set -e
           
           # Get the current data-root directory of the Docker daemon.
-          # If Docker is not running or the command fails, the action fails.
           CURRENT_DIR=$(docker info --format "{{ .DockerRootDir }}")
           
           # 1. Check if Docker already uses /mnt/docker
@@ -42,6 +41,11 @@ runs:
           else
             mkdir -p /mnt/docker
           fi
+          
+          # 4. Update daemon.json to tell Docker to use the new path
+          mkdir -p /etc/docker
+          [ -s /etc/docker/daemon.json ] || echo "{}" > /etc/docker/daemon.json
+          yq -i -o=json '. + {"data-root": "/mnt/docker"}' /etc/docker/daemon.json
           
           systemctl start docker
         EOF
