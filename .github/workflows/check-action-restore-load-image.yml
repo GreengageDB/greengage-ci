@@ -40,7 +40,10 @@ jobs:
           image_repo: ghcr.io/${{ github.repository }}
           image_name: dummydb9_dummyos1.0
         run: |
-          echo "FROM scratch" > Dockerfile
+          cat <<'EOF' > Dockerfile
+          FROM scratch
+          COPY Dockerfile /Dockerfile
+          EOF
           cat <<EOE >> "$GITHUB_ENV"
           IMAGE=${image_repo,,}/${image_name}
           IMAGE_NAME=${image_name}
