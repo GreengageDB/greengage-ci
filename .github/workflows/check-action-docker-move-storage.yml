@@ -52,7 +52,6 @@ jobs:
         if: matrix.loopback
         shell: bash
         run: |
-          # Increased to 15G to fit the Docker data
           sudo fallocate -l 15G /tmp/disk.img
           sudo mkfs.ext4 -F /tmp/disk.img
           sudo mount -o loop /tmp/disk.img /mnt
@@ -64,10 +63,20 @@ jobs:
         if: matrix.expect_moved
         shell: bash
         run: |
-          if ! sudo test -f /mnt/docker/test-move-marker; then
-            echo "::error::First run did not move storage to /mnt/docker."
+          # Ask Docker where it actually stores data
+          ACTUAL_ROOT=$(docker info --format "{{ .DockerRootDir }}")
+          echo "Docker is using: $ACTUAL_ROOT"
+          
+          if [ "$ACTUAL_ROOT" != "/mnt/docker" ]; then
+            echo "::error::Docker is not using /mnt/docker. Current: $ACTUAL_ROOT"
             exit 1
           fi
+          
+          if ! sudo test -f "$ACTUAL_ROOT/test-move-marker"; then
+            echo "::error::Marker missing from actual Docker root ($ACTUAL_ROOT)."
+            exit 1
+          fi
+          
           if sudo test -d /mnt/docker/docker; then
             echo "::error::Nested directory found after first run."
             exit 1
@@ -83,9 +92,12 @@ jobs:
         env:
           EXPECT_MOVED: ${{ matrix.expect_moved }}
         run: |
+          ACTUAL_ROOT=$(docker info --format "{{ .DockerRootDir }}")
+          echo "Docker is using: $ACTUAL_ROOT"
+
           if [ "$EXPECT_MOVED" = "true" ]; then
-            if ! sudo test -f /mnt/docker/test-move-marker; then
-              echo "::error::Expected marker in /mnt/docker."
+            if [ "$ACTUAL_ROOT" != "/mnt/docker" ]; then
+              echo "::error::Expected Docker root to be /mnt/docker, but got $ACTUAL_ROOT"
               exit 1
             fi
             if sudo test -d /mnt/docker/docker; then
@@ -93,14 +105,16 @@ jobs:
               exit 1
             fi
           else
-            if sudo test -d /mnt/docker; then
-              echo "::error::Expected /mnt/docker to NOT exist."
+            if [ "$ACTUAL_ROOT" != "/var/lib/docker" ]; then
+              echo "::error::Expected Docker root to be /var/lib/docker, but got $ACTUAL_ROOT"
               exit 1
             fi
-            if ! sudo test -f /var/lib/docker/test-move-marker; then
-              echo "::error::Expected marker in /var/lib/docker."
-              exit 1
-            fi
+          fi
+          
+          # In both cases, the marker must exist in the actual Docker root
+          if ! sudo test -f "$ACTUAL_ROOT/test-move-marker"; then
+            echo "::error::Marker missing from actual Docker root ($ACTUAL_ROOT)."
+            exit 1
           fi
           
           if ! systemctl is-active --quiet docker; then
