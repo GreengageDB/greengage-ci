@@ -38,7 +38,7 @@ jobs:
       - name: Setup Dummy Image name and Dockerfile
         env:
           image_repo: ghcr.io/${{ github.repository }}
-          image_name: ggdb9_dummyos1.0
+          image_name: ggdb0_dummyos00.00
         run: |
           cat <<'EOF' > Dockerfile
           FROM scratch
@@ -79,9 +79,9 @@ jobs:
         save_tar: ['false', 'true']
     uses: ./.github/workflows/check-action-restore-load-image-job.yml
     with:
-      version: 9
+      version: 0
       target_os: dummyos
-      target_os_version: '1.0'
+      target_os_version: '00.00'
       save_tar: ${{ matrix.save_tar }}
 
   cleanup-ghcr:
@@ -95,7 +95,7 @@ jobs:
       - name: Determine Dummy Image name
         env:
           image_repo: ghcr.io/${{ github.repository }}
-          image_name: ggdb9_dummyos1.0
+          image_name: ggdb0_dummyos00.00
         run: |
           cat <<EOE >> "$GITHUB_ENV"
           IMAGE=${image_repo,,}/${image_name}
@@ -132,7 +132,7 @@ jobs:
         save_tar: ['false', 'true']
     uses: ./.github/workflows/check-action-restore-load-image-job.yml
     with:
-      version: 9
+      version: 0
       target_os: dummyos
-      target_os_version: '1.0'
+      target_os_version: '00.00'
       save_tar: ${{ matrix.save_tar }}
