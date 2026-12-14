@@ -7,7 +7,7 @@ runs:
     - name: Move Docker storage to /mnt/docker
       shell: bash
       run: |
-        sudo bash -c '
+        sudo bash << 'EOF'
           set -e
           
           # Get the current data-root directory of the Docker daemon.
@@ -44,4 +44,4 @@ runs:
           fi
           
           systemctl start docker
-        '
+        EOF
