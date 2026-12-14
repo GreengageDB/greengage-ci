@@ -52,7 +52,8 @@ jobs:
         if: matrix.loopback
         shell: bash
         run: |
-          sudo fallocate -l 1G /tmp/disk.img
+          # Increased to 15G to fit the Docker data
+          sudo fallocate -l 15G /tmp/disk.img
           sudo mkfs.ext4 -F /tmp/disk.img
           sudo mount -o loop /tmp/disk.img /mnt
 
@@ -63,11 +64,11 @@ jobs:
         if: matrix.expect_moved
         shell: bash
         run: |
-          if [ ! -f /mnt/docker/test-move-marker ]; then
+          if ! sudo test -f /mnt/docker/test-move-marker; then
             echo "::error::First run did not move storage to /mnt/docker."
             exit 1
           fi
-          if [ -d /mnt/docker/docker ]; then
+          if sudo test -d /mnt/docker/docker; then
             echo "::error::Nested directory found after first run."
             exit 1
           fi
@@ -83,20 +84,20 @@ jobs:
           EXPECT_MOVED: ${{ matrix.expect_moved }}
         run: |
           if [ "$EXPECT_MOVED" = "true" ]; then
-            if [ ! -f /mnt/docker/test-move-marker ]; then
+            if ! sudo test -f /mnt/docker/test-move-marker; then
               echo "::error::Expected marker in /mnt/docker."
               exit 1
             fi
-            if [ -d /mnt/docker/docker ]; then
+            if sudo test -d /mnt/docker/docker; then
               echo "::error::Nested /mnt/docker/docker found. Idempotency failed."
               exit 1
             fi
           else
-            if [ -d /mnt/docker ]; then
+            if sudo test -d /mnt/docker; then
               echo "::error::Expected /mnt/docker to NOT exist."
               exit 1
             fi
-            if [ ! -f /var/lib/docker/test-move-marker ]; then
+            if ! sudo test -f /var/lib/docker/test-move-marker; then
               echo "::error::Expected marker in /var/lib/docker."
               exit 1
             fi
