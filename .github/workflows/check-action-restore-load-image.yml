@@ -95,7 +95,7 @@ jobs:
         run: |
           set -x
           env
-          gh api -X DELETE "/orgs/$GITHUB_REPOSITORY_OWNER/packages/container/$IMAGE_NAME"
+          gh api -X DELETE "/orgs/$GITHUB_REPOSITORY_OWNER/packages/container/${{ github.event.repository.name }}%2F$IMAGE_NAME"
           echo "::notice::Image deleted from GHCR."
 
   test-fallback:
