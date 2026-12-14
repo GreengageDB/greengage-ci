@@ -38,7 +38,7 @@ jobs:
       - name: Setup Dummy Image name and Dockerfile
         env:
           image_repo: ghcr.io/${{ github.repository }}
-          image_name: dummydb9_dummyos1.0
+          image_name: ggdb9_dummyos1.0
         run: |
           cat <<'EOF' > Dockerfile
           FROM scratch
@@ -95,7 +95,7 @@ jobs:
       - name: Determine Dummy Image name
         env:
           image_repo: ghcr.io/${{ github.repository }}
-          image_name: dummydb9_dummyos1.0
+          image_name: ggdb9_dummyos1.0
         run: |
           cat <<EOE >> "$GITHUB_ENV"
           IMAGE=${image_repo,,}/${image_name}

@@ -46,7 +46,7 @@ jobs:
       - name: Determine Dummy Image name
         env:
           image_repo: ghcr.io/${{ github.repository }}
-          image_name: dummydb${{ env.version }}_${{ env.target_os }}${{ env.target_os_version }}
+          image_name: ggdb${{ env.version }}_${{ env.target_os }}${{ env.target_os_version }}
         run: |
           cat <<EOE >> "$GITHUB_ENV"
           IMAGE=${image_repo,,}/${image_name,,}
