@@ -1,16 +1,47 @@
 # .github/actions/docker/move-storage/action.yml
- # Strongly recommended use current caller workflow tag!
 name: Move Docker storage
-description: Move Docker storage to /mnt/docker
+description: Move Docker storage to /mnt/docker if it is on a different volume
 runs:
   using: composite
   steps:
     - name: Move Docker storage to /mnt/docker
       shell: bash
       run: |
-          sudo bash -c '
-            set -e
-            systemctl stop docker
-            mv /var/lib/docker /mnt/docker
-            systemctl start docker
-          '
+        sudo bash -c '
+          set -e
+          
+          # Get the current data-root directory of the Docker daemon.
+          # If Docker is not running or the command fails, the action fails.
+          CURRENT_DIR=$(docker info --format "{{ .DockerRootDir }}")
+          
+          # 1. Check if Docker already uses /mnt/docker
+          if [ "$CURRENT_DIR" = "/mnt/docker" ]; then
+            echo "::notice::Docker storage is already at /mnt/docker. Skipping."
+            exit 0
+          fi
+
+          # 2. Check if /mnt is on the same filesystem as the current Docker directory
+          if [ -d "$CURRENT_DIR" ] && [ -d "/mnt" ]; then
+            CURRENT_DEV=$(df -P "$CURRENT_DIR" | awk 'NR==2 {print $1}')
+            MNT_DEV=$(df -P /mnt | awk 'NR==2 {print $1}')
+            
+            if [ "$CURRENT_DEV" = "$MNT_DEV" ]; then
+              echo "::notice::/mnt and $CURRENT_DIR are on the same volume. Skipping move."
+              exit 0
+            fi
+          fi
+          
+          # 3. Perform the move
+          echo "::notice::Moving Docker storage from $CURRENT_DIR to /mnt/docker."
+          systemctl stop docker
+          
+          rm -rf /mnt/docker
+          
+          if [ -d "$CURRENT_DIR" ]; then
+            mv "$CURRENT_DIR" /mnt/docker
+          else
+            mkdir -p /mnt/docker
+          fi
+          
+          systemctl start docker
+        '
