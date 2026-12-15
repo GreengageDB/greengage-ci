@@ -52,7 +52,7 @@ runs:
           /bin/bash /home/gpadmin/gpdb_src/concourse/scripts/ic_gpdb.bash
 
     - name: Collect DB dump
-      if: always() && inputs.dump_db != ''
+      if: inputs.dump_db != ''
       shell: bash
       env:
         LOG_DIR:  ${{ inputs.log_dir }}
