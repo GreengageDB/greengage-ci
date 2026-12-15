@@ -70,7 +70,6 @@ jobs:
 
   fetch-real:
     name: Fetch real dump v${{ matrix.version }}
-    needs: wait-for-artifact-workflow
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -81,11 +80,7 @@ jobs:
       matrix:
         include:
           - version: 6
-            workflow_limit: 100
           - version: 7
-            workflow_limit: 100
-          - version: 8
-            workflow_limit: 200
     steps:
       - name: Git checkout
         uses: actions/checkout@v7
@@ -95,8 +90,36 @@ jobs:
         uses: ./.github/actions/sql-dump/fetch
         with:
           version: ${{ matrix.version }}
-          workflow_limit: ${{ matrix.workflow_limit }}
 
+  fetch-next:
+    name: Fetch Next dump v${{ matrix.version }}
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 8
+            workflow_limit: 200
+            target_os_version: '22.04'
+          - version: 8
+            workflow_limit: 200
+            target_os_version: '24.04'
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      - name: Fetch Next SQL dump ${{ matrix.version }}.x for Ubuntu ${{ matrix.target_os_version }
+        id: fetch
+        uses: ./.github/actions/sql-dump/fetch
+        with:
+          version: ${{ matrix.version }}
+          workflow_limit: ${{ matrix.workflow_limit }}
+          target_os_version: ${{ matrix.target_os_version }}
       - name: Verify fetched real dump
         shell: bash
         env:
