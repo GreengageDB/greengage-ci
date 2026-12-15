@@ -69,7 +69,7 @@ jobs:
           exit 1
 
   fetch-real:
-    name: Fetch real dump v${{ matrix.version }}
+    name: Fetch real dump ${{ matrix.version }}.x (defaults)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -92,7 +92,7 @@ jobs:
           version: ${{ matrix.version }}
 
   fetch-next:
-    name: Fetch Next dump v${{ matrix.version }}
+    name: Fetch Next dump ${{ matrix.version }}.x (${{ matrix.target_os_version }})
     continue-on-error: true
     runs-on: ubuntu-24.04
     timeout-minutes: 10
