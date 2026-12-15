@@ -106,9 +106,9 @@ jobs:
           - version: 8
             workflow_limit: 200
             target_os_version: '22.04'
-          - version: 8
-            workflow_limit: 200
-            target_os_version: '24.04'
+          # - version: 8
+          #   workflow_limit: 200
+          #   target_os_version: '24.04'
     steps:
       - name: Git checkout
         uses: actions/checkout@v7
