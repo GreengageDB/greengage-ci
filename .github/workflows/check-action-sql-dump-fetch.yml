@@ -113,7 +113,7 @@ jobs:
       - name: Git checkout
         uses: actions/checkout@v7
 
-      - name: Fetch Next SQL dump ${{ matrix.version }}.x for Ubuntu ${{ matrix.target_os_version }
+      - name: Fetch Next SQL dump ${{ matrix.version }}.x for Ubuntu ${{ matrix.target_os_version }}
         id: fetch
         uses: ./.github/actions/sql-dump/fetch
         with:
