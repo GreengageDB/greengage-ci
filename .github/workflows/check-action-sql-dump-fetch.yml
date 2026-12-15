@@ -79,16 +79,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [6, 7, 8]
+        include:
+          - version: 6
+            workflow_limit: 100
+          - version: 7
+            workflow_limit: 100
+          - version: 8
+            workflow_limit: 200
     steps:
       - name: Git checkout
         uses: actions/checkout@v7
 
-      - name: Fetch real SQL dump v${{ matrix.version }}
+      - name: Fetch real SQL dump ${{ matrix.version }}.x
         id: fetch
         uses: ./.github/actions/sql-dump/fetch
         with:
           version: ${{ matrix.version }}
+          workflow_limit: ${{ matrix.workflow_limit }}
 
       - name: Verify fetched real dump
         shell: bash
@@ -99,7 +106,7 @@ jobs:
           test -n "$SQL_DUMP"
           test -f "$SQL_DUMP"
           test -s "$SQL_DUMP"
-          echo "::notice::Real SQL dump for version ${{ matrix.version }} fetched: $SQL_DUMP"
+          echo "::notice::Real SQL dump for version ${{ matrix.version }}.x fetched: $SQL_DUMP"
 
   fetch-custom:
     name: Fetch custom dump - ${{ matrix.name }}

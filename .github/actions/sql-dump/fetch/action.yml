@@ -22,6 +22,10 @@ inputs:
     description: Filter runs by workflow
     required: false
     default: Greengage SQL Dump
+  workflow_limit:
+    description: Maximum number of workflow runs to check
+    required: false
+    default: 100
   artifact_prefix:
     description: Input artifact name prefix
     required: false
@@ -46,6 +50,7 @@ runs:
       TARGET_OS_VERSION: ${{ inputs.target_os_version }}
       REPO:              ${{ inputs.repo }}
       WORKFLOW:          ${{ inputs.workflow }}
+      WORKFLOW_LIMIT:    ${{ inputs.workflow_limit }}
       ARTIFACT_PREFIX:   ${{ inputs.artifact_prefix }}
       ARCHIVE_SUFFIX:    ${{ inputs.archive_suffix }}
       GH_TOKEN:          ${{ github.token }}
@@ -57,7 +62,7 @@ runs:
       artifact_name="${ARTIFACT_PREFIX}${VERSION}_${target_os_name}"
       archive_name="${target_os_name}${ARCHIVE_SUFFIX}.tar"
       run_ids=$(gh run list --repo "$REPO" --workflow "$WORKFLOW" \
-        --limit 100 \
+        --limit "$WORKFLOW_LIMIT" \
         --json conclusion,status,databaseId \
         --jq 'map(select(.status=="completed" and .conclusion=="success")) | .[].databaseId')
 
