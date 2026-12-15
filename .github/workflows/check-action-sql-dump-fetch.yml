@@ -1,0 +1,157 @@
+# .github/workflows/check-action-sql-dump-fetch.yml
+name: Check sql-dump/fetch action
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - '.github/actions/sql-dump/fetch/**'
+      - '.github/workflows/check-action-sql-dump-fetch.yml'
+      - '.github/workflows/check-action-sql-dump-fetch-artifact.yml'
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  wait-for-artifact-workflow:
+    name: Wait for artifact workflow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for Check sql-dump/fetch artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_NAME: Check sql-dump/fetch artifact
+          BRANCH: ${{ github.head_ref }}
+          TARGET_SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          for i in $(seq 1 60); do
+            run_json=$(gh run list \
+              --repo "$GITHUB_REPOSITORY" \
+              --workflow "$WORKFLOW_NAME" \
+              --branch "$BRANCH" \
+              --event pull_request \
+              --limit 10 \
+              --json databaseId,status,conclusion,headSha \
+              2>/dev/null || echo '[]')
+
+            run_id=$(jq -r --arg s1 "$TARGET_SHA" --arg s2 "$HEAD_SHA" \
+              '[.[] | select(.headSha == $s1 or .headSha == $s2)][0].databaseId // empty' \
+              <<< "$run_json")
+            status=$(jq -r --arg s1 "$TARGET_SHA" --arg s2 "$HEAD_SHA" \
+              '[.[] | select(.headSha == $s1 or .headSha == $s2)][0].status // empty' \
+              <<< "$run_json")
+            conclusion=$(jq -r --arg s1 "$TARGET_SHA" --arg s2 "$HEAD_SHA" \
+              '[.[] | select(.headSha == $s1 or .headSha == $s2)][0].conclusion // empty' \
+              <<< "$run_json")
+
+            if [ -n "$run_id" ] && [ "$status" = "completed" ]; then
+              echo "Artifact workflow run $run_id completed: $conclusion"
+              if [ "$conclusion" != "success" ]; then
+                echo "::error::Artifact workflow failed"
+                exit 1
+              fi
+              exit 0
+            fi
+
+            echo "Waiting for artifact workflow (attempt $i, status='${status}')..."
+            sleep 10
+          done
+
+          echo "::error::Timed out waiting for artifact workflow"
+          exit 1
+
+  fetch-real:
+    name: Fetch real dump v${{ matrix.version }}
+    needs: wait-for-artifact-workflow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [6, 7, 8]
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      - name: Fetch real SQL dump v${{ matrix.version }}
+        id: fetch
+        uses: ./.github/actions/sql-dump/fetch
+        with:
+          version: ${{ matrix.version }}
+
+      - name: Verify fetched real dump
+        shell: bash
+        env:
+          SQL_DUMP: ${{ steps.fetch.outputs.sql_dump }}
+        run: |
+          echo "sql_dump=$SQL_DUMP"
+          test -n "$SQL_DUMP"
+          test -f "$SQL_DUMP"
+          test -s "$SQL_DUMP"
+          echo "::notice::Real SQL dump for version ${{ matrix.version }} fetched: $SQL_DUMP"
+
+  fetch-custom:
+    name: Fetch custom dump - ${{ matrix.name }}
+    needs: wait-for-artifact-workflow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: dummyos 00.00
+            version: 0
+            target_os: dummyos
+            target_os_version: '00.00'
+            artifact_prefix: dummy_ggdb
+            archive_suffix: _customsqldump
+            expected_archive: dummyos00.00_customsqldump.tar
+          - name: dummyos 22.04 special case
+            version: 0
+            target_os: dummyos
+            target_os_version: '22.04'
+            artifact_prefix: dummy_ggdb
+            archive_suffix: _customsqldump
+            expected_archive: dummyos_customsqldump.tar
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      - name: Fetch custom SQL dump
+        id: fetch
+        uses: ./.github/actions/sql-dump/fetch
+        with:
+          version: ${{ matrix.version }}
+          target_os: ${{ matrix.target_os }}
+          target_os_version: ${{ matrix.target_os_version }}
+          repo: ${{ github.repository }}
+          workflow: Check sql-dump/fetch artifact
+          artifact_prefix: ${{ matrix.artifact_prefix }}
+          archive_suffix: ${{ matrix.archive_suffix }}
+
+      - name: Verify fetched custom dump
+        shell: bash
+        env:
+          SQL_DUMP: ${{ steps.fetch.outputs.sql_dump }}
+          EXPECTED_ARCHIVE: ${{ matrix.expected_archive }}
+        run: |
+          echo "sql_dump=$SQL_DUMP"
+          test "$SQL_DUMP" = "sqldump/dump.sql"
+          test -f "$SQL_DUMP"
+          grep -q -- '-- dummy sql dump for sql-dump/fetch test' "$SQL_DUMP"
+          test ! -f "$EXPECTED_ARCHIVE"
+          echo "::notice::Custom SQL dump fetched and archive removed."

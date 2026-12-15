@@ -1,0 +1,53 @@
+# .github/workflows/check-action-sql-dump-fetch-artifact.yml
+name: Check sql-dump/fetch artifact
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - '.github/actions/sql-dump/fetch/**'
+      - '.github/workflows/check-action-sql-dump-fetch.yml'
+      - '.github/workflows/check-action-sql-dump-fetch-artifact.yml'
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  create-artifacts:
+    name: Create dummy dump artifacts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - artifact_name: dummy_ggdb0_dummyos00.00
+            archive_name: dummyos00.00_customsqldump.tar
+          - artifact_name: dummy_ggdb0_dummyos
+            archive_name: dummyos_customsqldump.tar
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      - name: Create dummy SQL dump archive
+        shell: bash
+        env:
+          ARCHIVE_NAME: ${{ matrix.archive_name }}
+        run: |
+          mkdir -p sqldump
+          cat > sqldump/dump.sql <<'EOF'
+          -- dummy sql dump for sql-dump/fetch test
+          SELECT 1;
+          EOF
+          tar -rf "$ARCHIVE_NAME" sqldump/dump.sql
+
+      - name: Upload dummy dump artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.archive_name }}
