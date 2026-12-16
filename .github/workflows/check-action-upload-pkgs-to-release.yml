@@ -10,7 +10,6 @@ on:
 
 permissions: {}
 
-# The test tag is shared: do not run the test for two PRs at the same time
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: true

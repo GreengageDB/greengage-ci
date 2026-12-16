@@ -93,8 +93,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          set -x
-          env
           gh api -X DELETE "/orgs/$GITHUB_REPOSITORY_OWNER/packages/container/${{ github.event.repository.name }}%2F$IMAGE_NAME"
           echo "::notice::Image deleted from GHCR."
 
