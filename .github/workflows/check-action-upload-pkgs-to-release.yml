@@ -10,6 +10,7 @@ on:
 
 permissions: {}
 
+# The test tag is shared: do not run the test for two PRs at the same time
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -134,6 +135,7 @@ jobs:
 
           # Expected asset: <name>~<os><version> before the arch.
           # GitHub replaces "~" with "." in asset names.
+          # Other files of the artifact (.changes, .build...) must not be uploaded.
           : > expected.txt
           count=0
           for f in source/Package-*/*; do
@@ -141,6 +143,7 @@ jobs:
             rev=${rev#Package-}
             name=${f##*/}
             ext=${name##*.}
+            case "$ext" in deb | ddeb | rpm) ;; *) continue ;; esac
             stem=${name%.*}
             if [ "$ext" = rpm ]; then
               new="${stem%.*}.${rev}.${stem##*.}.rpm"

@@ -22,15 +22,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # TODO: replace the file names with the real package list
           - target: ubuntu22.04
-            files: greengage6_6.0.0_amd64.deb greengage6-dbgsym_6.0.0_amd64.ddeb
+            files: >-
+              greengage0_0.00.00_amd64.deb
+              greengage0-dbgsym_0.00.00_amd64.ddeb
+              greengage0_0.00.00_amd64.changes
+              greengage0_0.00.00_amd64.build
+              greengage0_0.00.00_amd64.buildinfo
           - target: ubuntu24.04
-            files: greengage6_6.0.0_amd64.deb greengage6-dbgsym_6.0.0_amd64.ddeb
+            files: >-
+              greengage0_0.00.00_amd64.deb
+              greengage0-dbgsym_0.00.00_amd64.ddeb
+              greengage0_0.00.00_amd64.changes
+              greengage0_0.00.00_amd64.build
+              greengage0_0.00.00_amd64.buildinfo
           - target: rockylinux8
-            files: greengage6-6.0.0-1.el8.x86_64.rpm greengage6-docs-6.0.0-1.el8.noarch.rpm
+            files: greengage0-0.00.00-1.el8.x86_64.rpm
           - target: rockylinux9
-            files: greengage6-6.0.0-1.el9.x86_64.rpm greengage6-docs-6.0.0-1.el9.noarch.rpm
+            files: greengage0-0.00.00-1.el9.x86_64.rpm
     steps:
       - name: Create fake packages
         shell: bash
