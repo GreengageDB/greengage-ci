@@ -70,9 +70,9 @@ jobs:
         with:
           test_docker: ${{ matrix.image }}
           artifact_name: ${{ steps.build.outputs.artifact }}
-          add_greengage_repo: 'true'
+          add_greengage_repo: 'false'  # there is no Greengage rpm repository
           pre_install_commands: touch /tmp/pre-install-done
-          verify_commands: test -f /tmp/pre-install-done && test -f /etc/yum.repos.d/greengagedb.repo && greengage0
+          verify_commands: test -f /tmp/pre-install-done && greengage0
 
       - name: Test result
         shell: bash
