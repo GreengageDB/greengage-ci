@@ -1,47 +1,40 @@
 # Upload Packages to GitHub Release
 
-This composite GitHub Action orchestrates the package release process by coordinating between the **package building workflow** and **release publishing workflow**. It ensures packages are only uploaded to releases after successful completion of the package generation process.
+This composite action waits for the package building workflow, downloads its
+packages, and uploads them to the GitHub release.
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release/action.yml@CI-6638`
+- `greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release@CI-6638`
 
-## Workflow Coordination Model
+## Sequence of operations
 
-### Sequence of Operations
+1. **Check out the repository** of the caller, with submodules.
+2. **Wait for the package building workflow.** The action looks for a run with
+   the same commit SHA, the `push` event, and the release tag.
+3. **Download the artifact** `{artifact_prefix}-{target_os}{target_os_version}`
+   from this run.
+4. **Rename and upload** the files with the listed extensions:
+   `{name}_{version}_{arch}.deb` becomes
+   `{name}_{version}~{target_os}{target_os_version}_{arch}.deb`.
+   GitHub shows `~` as `.` in the names of release assets.
 
-1. **Wait for Package Building Workflow Completion**
-
-   - Polls the specified package generation workflow (`Greengage CI` by default)
-   - Verifies the workflow completed successfully for the exact commit and tag
-   - Provides configurable timeout (default: 4 hours) and polling interval (default: 60 seconds)
-
-2. **Download Built Packages**
-
-   - Downloads the artifact `{artifact_prefix}-{target_os}{target_os_version}` from the CI run using `gh run download`
-   - Fails with a link to the CI run if the artifact is not found
-
-3. **Rename and Upload Packages**
-
-   - Renames each file to include the OS revision suffix before upload:
-     `{name}_{version}_{arch}.deb` → `{name}_{version}~{target_os}{target_os_version}_{arch}.deb`
-   - Uploads all matching files to the release
-   - Optional overwrite with `clobber` flag
+**Known problem:** the action does not rename RPM packages correctly.
 
 ## Inputs
 
 Name                   | Required | Default        | Description
----------------------- | -------- | -------------- | ----------------------------------------------------------------
+---------------------- | -------- | -------------- | ---------------------------------------------
 `target_os`            | **yes**  |                | Target OS (e.g. `ubuntu`)
 `target_os_version`    | **yes**  |                | Target OS version (e.g. `22.04`, `24.04`)
-`artifact_prefix`      | **yes**  |                | Artifact name prefix. Full name: `{prefix}-{target_os}{target_os_version}`
-`extensions`           | no       | `deb ddeb rpm` | Space-separated list of package file extensions to upload
-`clobber`              | no       | empty          | Set to `true` to overwrite existing release assets
-`ci_wait_timeout`      | no       | `14400`        | Timeout in seconds to wait for CI workflow (4 hours)
-`ci_poll_interval`     | no       | `60`           | Poll interval in seconds to check CI workflow status
-`workflow_for_waiting` | no       | `Greengage CI` | **Name of the package building workflow** to wait for completion
+`artifact_prefix`      | **yes**  |                | Artifact name prefix
+`extensions`           | no       | `deb ddeb rpm` | Space-separated list of file extensions
+`clobber`              | no       | empty          | Set to `true` to overwrite existing assets
+`ci_wait_timeout`      | no       | `14400`        | Timeout in seconds to wait for the CI run
+`ci_poll_interval`     | no       | `60`           | Poll interval in seconds
+`workflow_for_waiting` | no       | `Greengage CI` | Name or file name of the building workflow
 
-## Usage Example
+## Usage example
 
 ```yaml
 name: Greengage PXF Release
@@ -53,15 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-        - target_os: ubuntu
-          target_os_version: 22.04
-          extensions:       deb ddeb
-          artifact_prefix:  deb-packages-pxf6
-        - target_os: ubuntu
-          target_os_version: 24.04
-          extensions:       deb ddeb
-          artifact_prefix:  deb-packages-pxf6
+        target_os_version: ['22.04', '24.04']
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -72,52 +57,44 @@ jobs:
         uses: greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release@CI-6638
         with:
           workflow_for_waiting: Greengage PXF CI
-          target_os:            ${{ matrix.target_os }}
+          target_os:            ubuntu
           target_os_version:    ${{ matrix.target_os_version }}
-          extensions:           ${{ matrix.extensions }}
-          artifact_prefix:      ${{ matrix.artifact_prefix }}
+          extensions:           deb ddeb
+          artifact_prefix:      deb-packages-pxf6
 ```
 
-## How It Works: Wait for Package Building
+The job timeout limits the wait. Set `ci_wait_timeout` to a smaller value than
+the job timeout to get a clear error message.
 
-The action waits for the **package generation workflow** to complete before proceeding:
+## Requirements for the building workflow
 
-1. **Identifies the correct workflow run** by filtering on:
+1. It runs on the `push` event of the release tag.
+2. It uploads the packages as an artifact with the name
+   `{artifact_prefix}-{target_os}{target_os_version}`.
+3. It completes successfully.
 
-   - Commit SHA (same as current release)
-   - Event type (`push`)
-   - Branch/tag name (release tag)
+## Errors
 
-2. **Monitors workflow status** until:
+Scenario                               | Result                              | Recovery
+-------------------------------------- | ----------------------------------- | ------------------------------
+Unknown `workflow_for_waiting`         | The step fails immediately          | Correct the name
+No run for the tag before the timeout  | Timeout error                       | Examine the triggers
+Run failed, cancelled, or skipped      | Error with a link to the run        | Correct and run again
+Artifact missing                       | Error with a link to the run        | Run the CI workflow again
+No files with an extension             | The extension is skipped, no error  | Examine the artifact
+Upload of a file failed                | Error after all other uploads       | Set `clobber` or remove assets
 
-   - **Success**: Proceeds with package download and upload
-   - **Failure**: Exits with error and link to failed run
-   - **Timeout**: Exits after specified wait time
+## Permissions
 
-3. **Requires specific permissions**:
+The job needs `contents: write` and `actions: read`. The action uses
+`github.token`.
 
-   - `contents: write` for release operations
-   - GitHub token with access to workflow run information
+## Testing
 
-## Error Handling
+`Check action upload-pkgs-to-release` creates the temporary tag and release
+`0.00.00` with dummy packages, examines the release assets, and removes the test
+data. It uses two helper workflows, `(packages)` and `(release)`.
 
-Scenario                                           | Action                                           | Recovery
--------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------
-Package building workflow not found within timeout | Exit with timeout error                          | Check workflow name/trigger conditions
-Package building workflow failed                   | Exit with failure details                        | Fix build issues and restart
-Artifact missing in the CI run                     | Exit with error and link to CI run               | Re-run the CI workflow for the same tag
-
-## Package Building Workflow Requirements
-
-For this action to work correctly, the package building workflow must:
-
-1. **Use the same commit SHA** as the release workflow
-2. **Be triggered by push events** to the release tag
-3. **Upload packages as a GitHub Actions artifact** named `{artifact_prefix}-{target_os}{target_os_version}`
-4. **Complete successfully** before the release workflow proceeds
-
-## Notes
-
-- **Artifact naming**: the artifact name must match `{artifact_prefix}-{target_os}{target_os_version}` exactly
-- **Workflow Names**: ensure `workflow_for_waiting` matches the exact name of your package building workflow
-- **Permissions**: requires `GH_TOKEN` with `actions:read` and `contents:write` scopes
+The test needs the `TEST_RELEASE_TOKEN` secret: a token with write access to
+Contents and Workflows of this repository. Events from `github.token` do not
+start the helper workflows. See the [testing rules](../../../README/TESTING.md).

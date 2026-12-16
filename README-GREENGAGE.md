@@ -43,41 +43,18 @@ operating systems:
 
 ## Release Workflow
 
-A separate workflow `Greengage release` handles the uploading of Debian package
-to GitHub releases. It is triggered when a release is published and uses a
-composite action to manage package deployment. Currently supported for version
-6.x only; package build and release upload are not yet available for version
-7.x.
+A separate workflow `Greengage release` uploads packages to GitHub releases. It
+uses the
+[`upload-pkgs-to-release`](https://github.com/greengagedb/greengage-ci/blob/main/.github/actions/upload-pkgs-to-release/README.md)
+composite action.
 
-### Release Key Features
-
-- **Triggers:** `release: [published]` — runs when a release is published,
-  including re-publishing.
-- **Concurrency:** Uses the same concurrency group as the CI workflow
-  (`Greengage CI-${{ github.ref }}`) to ensure proper sequencing and prevent
-  race conditions.
-- **Cache-based Artifacts:** Restores built packages from cache using the
-  commit SHA as the key, rather than downloading artifacts from previous jobs.
-- **Manual Recovery:** If the cache is missing, the workflow checks the status
-  of the last build for the tag and provides clear instructions for manual
-  intervention. It does not automatically trigger builds to avoid infinite
-  loops.
-- **Safe Uploads:** Uploads packages with fixed naming patterns and optional
-  overwrite (`clobber` flag).
-
-### Release Behavior
-
-1. **Normal Flow (Cache Available):** Restores packages from cache, renames
-   them to the pattern `${PACKAGE_NAME}${VERSION}.${EXT}`, and uploads to the
-   release.
-2. **Cache Miss Scenarios:**
-   - **No previous build or previous build successful:** Provides instructions
-     to manually trigger the CI build, then restart the release workflow.
-   - **Previous build failed:** Reports the failure with a link to the failed
-     run and requires manual fixing before retrying.
-
-The release workflow is designed to be robust and provide clear feedback when
-issues occur, ensuring that releases are always consistent and reliable.
+- **Trigger:** `release: [released]`.
+- **Source of packages:** the action waits for the `Greengage CI` run of the
+  release tag, then downloads the package artifacts of that run.
+- **File names:** the action adds the target OS and version to each package
+  name.
+- **Missing artifacts:** the action fails. Run `Greengage CI` again for the tag,
+  then run the release workflow again.
 
 ## SQL Dump Workflow
 
@@ -235,6 +212,8 @@ of the `greengagedb/greengage-ci` repository:
   [README/REUSABLE-TESTS-RESGROUP.md](https://github.com/greengagedb/greengage-ci/blob/main/README/REUSABLE-TESTS-RESGROUP.md)
 - Resource group v2 tests:
   [README/REUSABLE-TESTS-RESGROUP-V2.md](https://github.com/greengagedb/greengage-ci/blob/main/README/REUSABLE-TESTS-RESGROUP-V2.md)
+- pg_upgrade tests:
+  [README/REUSABLE-TESTS-PG_UPGRADE.md](https://github.com/greengagedb/greengage-ci/blob/main/README/REUSABLE-TESTS-PG_UPGRADE.md)
 - Upload process:
   [README/REUSABLE-UPLOAD.md](https://github.com/greengagedb/greengage-ci/blob/main/README/REUSABLE-UPLOAD.md)
 
