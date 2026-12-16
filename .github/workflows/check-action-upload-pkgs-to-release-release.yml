@@ -1,0 +1,45 @@
+# .github/workflows/check-action-upload-pkgs-to-release-release.yml
+# Runs the action under test on the test release.
+name: Check upload-pkgs-to-release (release)
+
+on:
+  release:
+    types: [released]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  upload-to-release:
+    name: ${{ matrix.target_os }}${{ matrix.target_os_version }}
+    if: github.event.release.tag_name == '0.00.00'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target_os: ubuntu,     target_os_version: '22.04', extensions: deb ddeb }
+          - { target_os: ubuntu,     target_os_version: '24.04', extensions: deb ddeb }
+          - { target_os: rockylinux, target_os_version: '8',     extensions: rpm }
+          - { target_os: rockylinux, target_os_version: '9',     extensions: rpm }
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      - name: Upload packages to release
+        uses: ./.github/actions/upload-pkgs-to-release
+        with:
+          target_os: ${{ matrix.target_os }}
+          target_os_version: ${{ matrix.target_os_version }}
+          extensions: ${{ matrix.extensions }}
+          artifact_prefix: Package
+          workflow_for_waiting: check-action-upload-pkgs-to-release-packages.yml
+          ci_wait_timeout: 600
+          ci_poll_interval: 15

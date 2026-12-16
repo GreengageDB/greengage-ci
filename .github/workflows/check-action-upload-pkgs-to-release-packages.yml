@@ -1,0 +1,57 @@
+# .github/workflows/check-action-upload-pkgs-to-release-packages.yml
+# Fake "package build" for the upload-pkgs-to-release test.
+name: Check upload-pkgs-to-release (packages)
+
+on:
+  push:
+    tags: ['0.00.00']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  packages:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # TODO: replace the file names with the real package list
+          - target: ubuntu22.04
+            files: greengage6_6.0.0_amd64.deb greengage6-dbgsym_6.0.0_amd64.ddeb
+          - target: ubuntu24.04
+            files: greengage6_6.0.0_amd64.deb greengage6-dbgsym_6.0.0_amd64.ddeb
+          - target: rockylinux8
+            files: greengage6-6.0.0-1.el8.x86_64.rpm greengage6-docs-6.0.0-1.el8.noarch.rpm
+          - target: rockylinux9
+            files: greengage6-6.0.0-1.el9.x86_64.rpm greengage6-docs-6.0.0-1.el9.noarch.rpm
+    steps:
+      - name: Create fake packages
+        shell: bash
+        env:
+          FILES: ${{ matrix.files }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          mkdir pkgs
+          for f in $FILES; do
+            echo "$TARGET $f $GITHUB_RUN_ID" > "pkgs/$f"
+          done
+
+      # Keeps the run unfinished so the action's wait loop is exercised
+      - name: Simulate build time
+        run: sleep 60
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Package-${{ matrix.target }}
+          path: pkgs/
+          if-no-files-found: error
+          retention-days: 1

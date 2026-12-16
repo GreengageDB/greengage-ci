@@ -1,0 +1,166 @@
+# .github/workflows/check-action-upload-pkgs-to-release.yml
+name: Check upload-pkgs-to-release action
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - '.github/actions/upload-pkgs-to-release/**'
+      - '.github/workflows/check-action-upload-pkgs-to-release*.yml'
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  TAG: 0.00.00
+  GH_REPO: ${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+  SHA: ${{ github.event.pull_request.head.sha }}
+  PACKAGES_WF: check-action-upload-pkgs-to-release-packages.yml
+  RELEASE_WF: check-action-upload-pkgs-to-release-release.yml
+
+jobs:
+  functional:
+    name: Functional
+    # Fork PRs get no secrets
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: write
+      actions: write
+
+    steps:
+      - name: Prepare helpers and remove leftovers
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cat > "$RUNNER_TEMP/cleanup.sh" <<'SCRIPT'
+          set -uo pipefail
+          rc=0
+          for wf in "$PACKAGES_WF" "$RELEASE_WF"; do
+            # fails harmlessly while the workflow has never run
+            runs=$(gh run list --workflow "$wf" --branch "$TAG" --limit 20 \
+              --json databaseId,status 2>/dev/null) || continue
+            for id in $(jq -r '.[] | select(.status != "completed") | .databaseId' <<< "$runs"); do
+              gh run cancel "$id" || true
+            done
+            for id in $(jq -r '.[].databaseId' <<< "$runs"); do
+              for a in $(gh api "repos/$GH_REPO/actions/runs/$id/artifacts" --jq '.artifacts[].id'); do
+                gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$a" || rc=1
+              done
+            done
+          done
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release delete "$TAG" --yes || rc=1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$TAG" || rc=1
+          fi
+          exit $rc
+          SCRIPT
+
+          cat > "$RUNNER_TEMP/find-run.sh" <<'SCRIPT'
+          # usage: find-run.sh <workflow file> <min id, exclusive>
+          set -euo pipefail
+          for _ in $(seq 60); do
+            runs=$(gh run list --workflow "$1" --branch "$TAG" --limit 20 \
+              --json databaseId,headSha 2>/dev/null) || runs='[]'
+            id=$(jq -r --arg sha "$SHA" --argjson min "$2" \
+              'map(select(.headSha == $sha and .databaseId > $min)) | .[0].databaseId // empty' <<< "$runs")
+            if [ -n "$id" ]; then echo "$id"; exit 0; fi
+            sleep 5
+          done
+          echo "ERROR: no new run of $1 for $TAG" >&2
+          exit 1
+          SCRIPT
+
+          bash "$RUNNER_TEMP/cleanup.sh"
+
+      - name: Push test tag
+        id: tag
+        shell: bash
+        env:
+          # PAT: events made with github.token do not start workflows
+          GH_TOKEN: ${{ secrets.TEST_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "$GH_TOKEN" ] || { echo "ERROR: secret TEST_RELEASE_TOKEN is empty"; exit 1; }
+
+          # newest run id before this test, to ignore runs of earlier attempts
+          last=$(GH_TOKEN="${{ github.token }}" gh api "repos/$GH_REPO/actions/runs?per_page=1" \
+            --jq '.workflow_runs[0].id // 0')
+          echo "last=$last" >> "$GITHUB_OUTPUT"
+
+          gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA"
+
+      - name: Wait for packages run to start
+        id: packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          id=$(bash "$RUNNER_TEMP/find-run.sh" "$PACKAGES_WF" "${{ steps.tag.outputs.last }}")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Create release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.TEST_RELEASE_TOKEN }}
+        run: |
+          gh release create "$TAG" --verify-tag --latest=false \
+            --title "TEST $TAG" --notes "Temporary release of the action test"
+
+      - name: Wait for release run to succeed
+        shell: bash
+        run: |
+          set -euo pipefail
+          id=$(bash "$RUNNER_TEMP/find-run.sh" "$RELEASE_WF" "${{ steps.tag.outputs.last }}")
+          gh run watch "$id" --exit-status --interval 15
+
+      - name: Verify release assets
+        shell: bash
+        env:
+          PACKAGES_RUN_ID: ${{ steps.packages.outputs.id }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          gh run download "$PACKAGES_RUN_ID" --dir source
+          gh release download "$TAG" --dir assets
+
+          # Expected asset: <name>~<os><version> before the arch.
+          # GitHub replaces "~" with "." in asset names.
+          : > expected.txt
+          count=0
+          for f in source/Package-*/*; do
+            rev=$(basename "$(dirname "$f")")
+            rev=${rev#Package-}
+            name=${f##*/}
+            ext=${name##*.}
+            stem=${name%.*}
+            if [ "$ext" = rpm ]; then
+              new="${stem%.*}.${rev}.${stem##*.}.rpm"
+            else
+              new="${stem%_*}.${rev}_${stem##*_}.${ext}"
+            fi
+            echo "$(sha256sum < "$f" | cut -d' ' -f1) $new" >> expected.txt
+            count=$((count + 1))
+          done
+          [ "$count" -gt 0 ] || { echo "ERROR: no source packages"; exit 1; }
+
+          for f in assets/*; do
+            echo "$(sha256sum < "$f" | cut -d' ' -f1) ${f##*/}"
+          done > actual.txt
+
+          diff -u <(sort -k2 expected.txt) <(sort -k2 actual.txt)
+          echo "OK: $count assets match"
+
+      - name: Cleanup
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/cleanup.sh" ]; then bash "$RUNNER_TEMP/cleanup.sh"; fi
