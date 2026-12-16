@@ -83,7 +83,7 @@ jobs:
             [ "$OUTCOME" = success ]
             grep -F 'No errors' summary/SUMMARY.md
             [ -s summary/greengage0.txt ]
-            ! grep -F 'not-installed' summary/greengage0.txt
+            ! grep -F 'not-installed' summary/greengage0.txt || exit 1
           else
             [ "$OUTCOME" = failure ]
             # it must fail at install, not earlier (network, image pull, etc.)
