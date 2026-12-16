@@ -1,5 +1,5 @@
 # .github/workflows/check-action-docker-enable-ipv6.yml
-name: Check docker/enable-ipv6 action
+name: Check action docker/enable-ipv6
 
 on:
   pull_request:

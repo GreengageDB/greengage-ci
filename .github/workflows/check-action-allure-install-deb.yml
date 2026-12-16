@@ -1,5 +1,5 @@
 # .github/workflows/check-action-allure-install-deb.yml
-name: Check allure/install/deb action
+name: Check action allure/install/deb
 
 on:
   pull_request:

@@ -1,5 +1,5 @@
 # .github/workflows/check-action-upload-pkgs-to-release.yml
-name: Check upload-pkgs-to-release action
+name: Check action upload-pkgs-to-release
 
 on:
   pull_request:

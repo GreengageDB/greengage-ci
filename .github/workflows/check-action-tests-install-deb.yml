@@ -1,5 +1,5 @@
 # .github/workflows/check-action-tests-install-deb.yml
-name: Check tests/install/deb action
+name: Check action tests/install/deb
 
 on:
   pull_request:

@@ -1,5 +1,5 @@
 # .github/workflows/check-action-apt-mirrors.yml
-name: Check apt/mirrors action
+name: Check action apt/mirrors
 
 on:
   pull_request:

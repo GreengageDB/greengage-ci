@@ -1,5 +1,5 @@
 # .github/workflows/check-action-sql-dump-fetch-artifact.yml
-name: Check sql-dump/fetch artifact
+name: Check action sql-dump/fetch (artifact)
 
 on:
   pull_request:

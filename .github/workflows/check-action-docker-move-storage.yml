@@ -1,5 +1,5 @@
 # .github/workflows/check-action-docker-move-storage.yml
-name: Check docker/move-storage action
+name: Check action docker/move-storage
 
 on:
   pull_request:

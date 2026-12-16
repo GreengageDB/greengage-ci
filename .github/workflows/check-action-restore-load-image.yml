@@ -1,5 +1,5 @@
 # .github/workflows/check-action-restore-load-image.yml
-name: Check restore-load-image action
+name: Check action restore-load-image
 
 on:
   pull_request:

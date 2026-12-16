@@ -1,5 +1,5 @@
 # .github/workflows/check-action-sql-dump-fetch.yml
-name: Check sql-dump/fetch action
+name: Check action sql-dump/fetch
 
 on:
   pull_request:
@@ -23,10 +23,10 @@ jobs:
     permissions:
       actions: read
     steps:
-      - name: Wait for Check sql-dump/fetch artifact
+      - name: Wait for Check action sql-dump/fetch (artifact)
         env:
           GH_TOKEN: ${{ github.token }}
-          WORKFLOW_NAME: Check sql-dump/fetch artifact
+          WORKFLOW_NAME: Check action sql-dump/fetch (artifact)
           BRANCH: ${{ github.head_ref }}
           TARGET_SHA: ${{ github.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -169,7 +169,7 @@ jobs:
           target_os: ${{ matrix.target_os }}
           target_os_version: ${{ matrix.target_os_version }}
           repo: ${{ github.repository }}
-          workflow: Check sql-dump/fetch artifact
+          workflow: Check action sql-dump/fetch (artifact)
           artifact_prefix: ${{ matrix.artifact_prefix }}
           archive_suffix: ${{ matrix.archive_suffix }}
 

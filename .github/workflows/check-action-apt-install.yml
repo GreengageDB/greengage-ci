@@ -1,5 +1,5 @@
 # .github/workflows/check-action-apt-install.yml
-name: Check apt/install action
+name: Check action apt/install
 
 on:
   pull_request:

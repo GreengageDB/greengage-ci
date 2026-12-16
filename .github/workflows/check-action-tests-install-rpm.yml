@@ -1,5 +1,5 @@
 # .github/workflows/check-action-tests-install-rpm.yml
-name: Check tests/install/rpm action
+name: Check action tests/install/rpm
 
 on:
   pull_request:

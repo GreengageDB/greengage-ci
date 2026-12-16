@@ -1,5 +1,5 @@
 # .github/workflows/check-action-tests-regression.yml
-name: Check tests/regression action
+name: Check action tests/regression
 
 on:
   pull_request:
