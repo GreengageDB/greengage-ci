@@ -1,5 +1,5 @@
-# .github/workflows/check-dev-refs.yml
-name: Check development refs
+# .github/workflows/check-repository-dev-refs.yml
+name: Check repository development refs
 
 on:
   pull_request:

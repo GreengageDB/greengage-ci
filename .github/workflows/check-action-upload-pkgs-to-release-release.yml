@@ -1,6 +1,6 @@
 # .github/workflows/check-action-upload-pkgs-to-release-release.yml
 # Runs the action under test on the test release.
-name: Check upload-pkgs-to-release (release)
+name: Check action upload-pkgs-to-release (release)
 
 on:
   release:

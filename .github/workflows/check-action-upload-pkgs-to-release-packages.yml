@@ -1,6 +1,6 @@
 # .github/workflows/check-action-upload-pkgs-to-release-packages.yml
 # Fake "package build" for the upload-pkgs-to-release test.
-name: Check upload-pkgs-to-release (packages)
+name: Check action upload-pkgs-to-release (packages)
 
 on:
   push:

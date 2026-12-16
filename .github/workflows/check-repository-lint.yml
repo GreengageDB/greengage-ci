@@ -1,5 +1,5 @@
-# .github/workflows/lint.yml
-name: Lint
+# .github/workflows/check-repository-lint.yml
+name: Check repository code style
 
 on:
   pull_request:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   actions:
-    name: GitHub Actions
+    name: Lint workflows and actions
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -37,8 +37,8 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-  shell:
-    name: Shell scripts
+  scripts:
+    name: Lint shell scripts
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
