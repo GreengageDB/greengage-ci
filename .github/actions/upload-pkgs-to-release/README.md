@@ -19,8 +19,6 @@ packages, and uploads them to the GitHub release.
    `{name}_{version}~{target_os}{target_os_version}_{arch}.deb`.
    GitHub shows `~` as `.` in the names of release assets.
 
-**Known problem:** the action does not rename RPM packages correctly.
-
 ## Inputs
 
 Name                   | Required | Default        | Description
