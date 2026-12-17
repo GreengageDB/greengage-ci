@@ -60,7 +60,7 @@ Example pattern:
 
 ```yaml
 - name: Run tests
-  uses: greengagedb/greengage-ci/.github/actions/tests/regression@CI-6638
+  uses: greengagedb/greengage-ci/.github/actions/tests/regression@CI-6694
   with:
     image: ${{ env.IMAGE }}
     optimizer: ${{ matrix.optimizer }}

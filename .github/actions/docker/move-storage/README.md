@@ -6,12 +6,12 @@ Relocates Docker storage to `/mnt/docker` if `/mnt` is on a different volume. Th
 
 ```yaml
 - name: Move Docker storage
-  uses: greengagedb/greengage-ci/.github/actions/docker/move-storage@CI-6638 # Strongly recommended use current caller workflow tag!
+  uses: greengagedb/greengage-ci/.github/actions/docker/move-storage@CI-6694 # Strongly recommended use current caller workflow tag!
 ```
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/docker/move-storage/action.yml@CI-6638`
+- `greengagedb/greengage-ci/.github/actions/docker/move-storage/action.yml@CI-6694`
 
 ## What it does
 
