@@ -105,7 +105,7 @@ jobs:
           touch /logs/marker.log
           touch /tmp/coverage-data/coverage.txt
 
-          if [ -n "${DUMP_DB:-}" ]; then
+          if [ "${DUMP_DB:-}" = "true" ]; then
             echo "-- dummy dump --" > /home/gpadmin/sqldump/dump.sql
           fi
 
