@@ -6,8 +6,7 @@ on:
     branches: ['**']
     paths:
       - '.github/actions/sql-dump/fetch/**'
-      - '.github/workflows/check-action-sql-dump-fetch.yml'
-      - '.github/workflows/check-action-sql-dump-fetch-artifact.yml'
+      - '.github/workflows/check-action-sql-dump-fetch*.yml'
 
 permissions: {}
 
@@ -23,10 +22,10 @@ jobs:
     permissions:
       actions: read
     steps:
-      - name: Wait for Check action sql-dump/fetch (artifact)
+      - name: Wait for Create dummy dump artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-          WORKFLOW_NAME: Check action sql-dump/fetch (artifact)
+          WORKFLOW_NAME: check-action-sql-dump-fetch-artifact.yml
           BRANCH: ${{ github.head_ref }}
           TARGET_SHA: ${{ github.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}

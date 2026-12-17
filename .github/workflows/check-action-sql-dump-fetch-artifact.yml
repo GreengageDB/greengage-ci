@@ -6,8 +6,7 @@ on:
     branches: ['**']
     paths:
       - '.github/actions/sql-dump/fetch/**'
-      - '.github/workflows/check-action-sql-dump-fetch.yml'
-      - '.github/workflows/check-action-sql-dump-fetch-artifact.yml'
+      - '.github/workflows/check-action-sql-dump-fetch*.yml'
 
 permissions: {}
 

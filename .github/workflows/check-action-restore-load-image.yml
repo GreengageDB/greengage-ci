@@ -6,8 +6,7 @@ on:
     branches: ['**']
     paths:
       - '.github/actions/restore-load-image/**'
-      - '.github/workflows/check-action-restore-load-image.yml'
-      - '.github/workflows/check-action-restore-load-image-job.yml'
+      - '.github/workflows/check-action-restore-load-image*.yml'
 
 permissions: {}
 
