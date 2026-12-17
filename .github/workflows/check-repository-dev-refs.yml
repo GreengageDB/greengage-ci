@@ -4,6 +4,7 @@ name: Check repository development refs
 on:
   pull_request:
     branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
 
 permissions: {}
 
@@ -14,6 +15,7 @@ concurrency:
 jobs:
   check:
     name: Check refs like CI-NNNN
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
