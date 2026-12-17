@@ -23,7 +23,7 @@ With optional parameters:
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/collect-logs/action.yml@CI-6638
+- `greengagedb/greengage-ci/.github/actions/collect-logs/action.yml@CI-6638`
 
 ## Inputs
 

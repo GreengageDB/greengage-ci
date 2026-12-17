@@ -1,0 +1,114 @@
+# .github/workflows/check-action-tests-install-deb.yml
+name: Check action tests/install/deb
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - '.github/actions/tests/install/deb/**'
+      - '.github/workflows/check-action-tests-install-deb.yml'
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  functional:
+    name: ${{ matrix.image }} (${{ matrix.case }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:22.04', 'ubuntu:24.04']
+        case: [ok, broken]
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      # "broken" depends on a missing package, so the action must fail
+      - name: Build test package
+        id: build
+        shell: bash
+        env:
+          IMAGE: ${{ matrix.image }}
+          CASE: ${{ matrix.case }}
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/root"
+          mkdir -p "$root/DEBIAN" "$root/usr/bin" "$RUNNER_TEMP/out"
+          printf '#!/bin/sh\necho ok\n' > "$root/usr/bin/greengage0"
+          chmod 755 "$root/usr/bin/greengage0"
+          printf '%s\n' 'Package: greengage0' 'Version: 0.00.00' 'Architecture: all' \
+            'Maintainer: CI <ci@example.com>' 'Description: CI test package' \
+            ' Temporary package of the action test.' > "$root/DEBIAN/control"
+          if [ "$CASE" = broken ]; then
+            echo 'Depends: greengage0-no-such-package' >> "$root/DEBIAN/control"
+          fi
+          dpkg-deb --root-owner-group --build "$root" "$RUNNER_TEMP/out/greengage0_0.00.00_all.deb"
+          echo "artifact=deb-test-${IMAGE//[^a-z0-9.]/-}-$CASE" >> "$GITHUB_OUTPUT"
+
+      - name: Upload test package
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.build.outputs.artifact }}
+          path: ${{ runner.temp }}/out/*.deb
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Uses tests/install/deb action
+        id: install
+        continue-on-error: ${{ matrix.case == 'broken' }}
+        uses: ./.github/actions/tests/install/deb
+        with:
+          test_docker: ${{ matrix.image }}
+          artifact_name: ${{ steps.build.outputs.artifact }}
+          add_greengage_repo: 'true'
+          pre_install_commands: touch /tmp/pre-install-done
+          verify_commands: test -f /tmp/pre-install-done && test -f /etc/apt/sources.list.d/greengagedb.list && greengage0
+
+      - name: Test result
+        shell: bash
+        env:
+          CASE: ${{ matrix.case }}
+          OUTCOME: ${{ steps.install.outcome }}
+        run: |
+          set -euo pipefail
+          cat summary/SUMMARY.md
+          if [ "$CASE" = ok ]; then
+            [ "$OUTCOME" = success ]
+            grep -F 'No errors' summary/SUMMARY.md
+            [ -s summary/greengage0.txt ]
+            ! grep -F 'not-installed' summary/greengage0.txt || exit 1
+          else
+            [ "$OUTCOME" = failure ]
+            # it must fail at install, not earlier (network, image pull, etc.)
+            grep -F 'apt-get install -y /deb-packages' summary/SUMMARY.md
+          fi
+
+  cleanup:
+    name: Cleanup
+    needs: functional
+    # the token of a fork PR cannot delete artifacts
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete test artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ids=$(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '.artifacts[].id')
+          for id in $ids; do
+            gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"
+          done

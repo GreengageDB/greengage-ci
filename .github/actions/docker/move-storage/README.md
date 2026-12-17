@@ -1,6 +1,6 @@
 # Move Docker Storage Action
 
-Relocates Docker storage from `/var/lib/docker` to `/mnt/docker` to free up space on the root partition.
+Relocates Docker storage to `/mnt/docker` if `/mnt` is on a different volume. This action frees up space on the root partition.
 
 ## Usage
 
@@ -15,22 +15,20 @@ Relocates Docker storage from `/var/lib/docker` to `/mnt/docker` to free up spac
 
 ## What it does
 
-1. **Stops Docker daemon** - Ensures safe relocation
-2. **Moves Docker data** - Relocates `/var/lib/docker` → `/mnt/docker`
-3. **Restarts Docker daemon** - Starts Docker with new storage location
+1. **Checks the current Docker directory.** It reads the `DockerRootDir` value from `docker info`. If this command fails, the action stops with an error.
+2. **Checks the volumes.** It compares the filesystem of the current Docker directory with the filesystem of `/mnt`.
+3. **Skips the move when necessary.** The action skips the move in two cases:
+   - Docker already uses `/mnt/docker`.
+   - `/mnt` and the current Docker directory are on the same volume.
+4. **Moves the data.** If a move is necessary, the action stops Docker, moves the directory to `/mnt/docker`, and starts Docker.
+5. **Updates Docker configuration.** It adds the `data-root` setting to `/etc/docker/daemon.json` to point to `/mnt/docker`.
 
 ## When to use this
 
-**Designed for old shared runners** - with two 75GB disks (`/` and `/mnt`).
+**Old shared runners** have two 75GB disks (`/` and `/mnt`). On these runners, moving Docker storage:
+- Frees space on the `/` partition.
+- Prevents "no space left on device" errors during image builds.
+- Balances disk usage across both partitions.
 
-Modern runners have a single 150GB disk and don't need this action, but **it's safe to use**:
-
-- On new runners, the move happens within the same volume (~1 second)
-- Provides backward compatibility across runner generations
-- Doesn't break workflows when migrating to newer runners
-
-On old dual-disk runners, moving Docker storage:
-
-- Frees space on `/dev/root` partition and build/use docker images on separate `/dev/sdb1`
-- Prevents "no space left on device" errors during image builds
-- Balances disk usage across both partitions
+**Modern runners** have a single 150GB disk. On these runners, `/` and `/mnt` are on the same volume.
+The action detects this and skips the move automatically. It is safe to use this action on modern runners.

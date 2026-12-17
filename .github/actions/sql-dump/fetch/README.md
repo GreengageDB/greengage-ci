@@ -35,6 +35,7 @@ Input | Description | Required | Default
 `target_os_version` | Target OS version | No | `24.04`
 `repo` | Repository containing the SQL dump workflow | No | `GreengageDB/greengage`
 `workflow` | Workflow name to search | No | `Greengage SQL Dump`
+`workflow_limit` | Maximum number of workflow runs to check | No | `100`
 `artifact_prefix` | Prefix of the SQL dump artifact name | No | `sqldump_ggdb`
 `archive_suffix` | Suffix of the SQL dump archive name | No | `_postgres_sqldump`
 

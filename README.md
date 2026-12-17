@@ -280,8 +280,15 @@ directory of this repository:
   [REUSABLE-TESTS-PG_UPGRADE.md](README/REUSABLE-TESTS-PG_UPGRADE.md)
 - Upload process:
   [REUSABLE-UPLOAD.md](README/REUSABLE-UPLOAD.md)
+- Testing of actions and workflows:
+  [TESTING.md](README/TESTING.md)
+- References and versions:
+  [REFS.md](README/REFS.md)
 
 ## Contributing
+
+Before you change an action or a workflow, read the
+[testing rules](README/TESTING.md).
 
 For issues or contributions, please open a pull request or issue at:
 
