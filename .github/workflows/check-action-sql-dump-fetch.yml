@@ -14,6 +14,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  WORKFLOW: check-action-sql-dump-fetch-artifact.yml
+
 jobs:
   wait-for-artifact-workflow:
     name: Wait for artifact workflow
@@ -24,17 +27,16 @@ jobs:
     steps:
       - name: Wait for Create dummy dump artifacts
         env:
-          GH_TOKEN: ${{ github.token }}
-          WORKFLOW_NAME: check-action-sql-dump-fetch-artifact.yml
           BRANCH: ${{ github.head_ref }}
           TARGET_SHA: ${{ github.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           for i in $(seq 1 60); do
             run_json=$(gh run list \
               --repo "$GITHUB_REPOSITORY" \
-              --workflow "$WORKFLOW_NAME" \
+              --workflow "$WORKFLOW" \
               --branch "$BRANCH" \
               --event pull_request \
               --limit 10 \
@@ -168,7 +170,7 @@ jobs:
           target_os: ${{ matrix.target_os }}
           target_os_version: ${{ matrix.target_os_version }}
           repo: ${{ github.repository }}
-          workflow: Check action sql-dump/fetch (artifact)
+          workflow: ${{ env.WORKFLOW }}
           artifact_prefix: ${{ matrix.artifact_prefix }}
           archive_suffix: ${{ matrix.archive_suffix }}
 
