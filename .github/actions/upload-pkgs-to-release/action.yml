@@ -150,10 +150,21 @@ runs:
           fi
 
           for f in "${files[@]}"; do
-            base="${f%."$ext"}"
-            arch="${base##*_}"
-            mv "${base%_"$arch"}"{,"~$REVISION"}"_${arch}.${ext}"
-            f="${base%_"$arch"}~${REVISION}_${arch}.${ext}"
+          base="${f%."$ext"}"
+          case "$ext" in
+            deb|ddeb) sep="_" ;;
+            rpm)      sep="." ;;
+            *) echo "Unsupported package extension: '$ext'" ; exit 1 ;;
+          esac
+          # `sep` is a fixed literal (`_` or `.`) assigned in the case block above.
+          # It contains no glob metacharacters, so pattern matching is safe here.
+          # shellcheck disable=SC2295
+          arch="${base##*${sep}}"
+          # shellcheck disable=SC2295
+          stem="${base%${sep}"$arch"}"
+          
+          mv "${stem}"{,"~$REVISION"}"${sep}${arch}.${ext}"
+          f="${stem}~${REVISION}${sep}${arch}.${ext}"
 
             echo "Uploading $f"
             gh release upload "$RELEASE_NAME" "$f" \
