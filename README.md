@@ -282,6 +282,8 @@ directory of this repository:
   [REUSABLE-UPLOAD.md](README/REUSABLE-UPLOAD.md)
 - Testing of actions and workflows:
   [TESTING.md](README/TESTING.md)
+- References and versions:
+  [REFS.md](README/REFS.md)
 
 ## Contributing
 

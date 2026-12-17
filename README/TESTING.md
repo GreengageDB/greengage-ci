@@ -45,6 +45,6 @@ concurrency:
 ## Before merge
 
 - The `Check repository code style` workflow must pass.
-- Replace all references to development branches (`@CI-NNNN`).
+- No references to development branches (`@CI-NNNN`) remain. See [REFS.md](REFS.md).
 - If you add, rename, or remove a required job, ask a repository administrator
   to update the branch protection rules.
