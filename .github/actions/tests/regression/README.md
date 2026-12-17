@@ -6,7 +6,7 @@ Run Greengage regression tests in a Docker container with the selected optimizer
 
 ```yaml
 - name: Run regression tests
-  uses: greengagedb/greengage-ci/.github/actions/tests/regression@CI-6694
+  uses: greengagedb/greengage-ci/.github/actions/tests/regression@CI-6638
   with:
     image: ghcr.io/greengagedb/greengage-ci/ggdb6_ubuntu24.04:1c1bfa51989c52423e6b332128ad41aca938e5f3
     target_os: ubuntu
@@ -16,7 +16,7 @@ Run Greengage regression tests in a Docker container with the selected optimizer
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/tests/regression@CI-6694`
+- `greengagedb/greengage-ci/.github/actions/tests/regression@CI-6638`
 
 ## Inputs
 
