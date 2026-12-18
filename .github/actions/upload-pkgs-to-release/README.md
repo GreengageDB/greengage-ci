@@ -5,7 +5,7 @@ packages, and uploads them to the GitHub release.
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release@CI-6638`
+- `greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release@v67`
 
 ## Sequence of operations
 
@@ -52,7 +52,7 @@ jobs:
       actions: read
     steps:
       - name: Upload packages to release
-        uses: greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release@CI-6638
+        uses: greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release@v67
         with:
           workflow_for_waiting: Greengage PXF CI
           target_os:            ubuntu
