@@ -20,12 +20,13 @@ To integrate this workflow into your pipeline:
 
 ### Inputs
 
-| Name                | Description                                            | Required | Type    | Default |
-|---------------------|--------------------------------------------------------|----------|---------|---------|
-| `version`           | Greengage version (e.g., `6` or `7`)                   | Yes      | String  | -       |
-| `target_os`         | Target operating system (e.g., `ubuntu`, `rockylinux`) | Yes      | String  | -       |
-| `target_os_version` | Target OS version (e.g., ``, `24.04`)                  | No       | String  | `''`    |
-| `skip_unittests`    | Skip unit tests during build (set to `1` to skip)      | No       | String  | `''`    |
+| Name                | Description                                            | Required | Type    | Default         |
+|---------------------|--------------------------------------------------------|----------|---------|-----------------|
+| `version`           | Greengage version (e.g., `6` or `7`)                   | Yes      | String  | -               |
+| `target_os`         | Target operating system (e.g., `ubuntu`, `rockylinux`) | Yes      | String  | -               |
+| `target_os_version` | Target OS version (e.g., ``, `24.04`)                  | No       | String  | `''`            |
+| `skip_unittests`    | Skip unit tests during build (set to `1` to skip)      | No       | String  | `''`            |
+| `dockerfile_prefix` | Dockerfile path without the `.<target_os>` suffix      | No       | String  | `ci/Dockerfile` |
 
 ### Secrets
 
