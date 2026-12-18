@@ -7,104 +7,87 @@ on:
     paths:
       - .github/workflows/greengage-reusable-build.yml
       - .github/workflows/check-workflow-build.yml
-      - fixtures/build/Dockerfile.dummy
+      - fixtures/build/**
 
 permissions: {}
 
 concurrency:
-  # Serialize across PRs: the test uses fixed package names in GHCR
-  group: ${{ github.workflow }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-push:
+    name: Build and push (${{ matrix.name }})
+    # A pull request from a fork cannot write packages to GHCR
     if: github.event.pull_request.head.repo.full_name == github.repository
-    permissions:
-      contents: read
-      packages: write
-      actions: write
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: no-version
-            target_os: dummy
-          - name: with-version
-            target_os: dummy
+          - name: no version
+          - name: with version
             target_os_version: '00.00'
             skip_unittests: '1'
-    uses: ./.github/workflows/greengage-reusable-build.yml
+    permissions:
+      contents: read
+      packages: write
+      actions: write
+    uses: $/.github/workflows/greengage-reusable-build.yml
     with:
       version: 0
-      target_os: ${{ matrix.target_os }}
+      target_os: dummy
       target_os_version: ${{ matrix.target_os_version }}
       skip_unittests: ${{ matrix.skip_unittests }}
       dockerfile_prefix: fixtures/build/Dockerfile
     secrets:
       ghcr_token: ${{ secrets.GITHUB_TOKEN }}
 
+  # The image must come from GHCR. Do not use restore-load-image here: after a
+  # failed push it takes the image from the cache and hides the failure.
   verify-push:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    name: Verify push (${{ matrix.name }})
     needs: build-push
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions:
-      packages: read
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: no-version
-            target_os: dummy
-            expected_os_version: ''
-            expected_skip_unittests: ''
-          - name: with-version
-            target_os: dummy
+          - name: no version
+          - name: with version
             target_os_version: '00.00'
-            expected_os_version: '00.00'
-            expected_skip_unittests: '1'
+            skip_unittests: '1'
     steps:
-      - name: Login to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Verify image in GHCR and build args
+      - name: Verify the image in GHCR and the build arguments
         shell: bash
         env:
-          IMAGE: ghcr.io/${{ github.repository }}/ggdb0_${{ matrix.target_os }}${{ matrix.target_os_version }}:${{ github.sha }}
-          EXPECTED_OS_VERSION: ${{ matrix.expected_os_version }}
-          EXPECTED_SKIP_UNITTESTS: ${{ matrix.expected_skip_unittests }}
+          IMAGE_REPO: ghcr.io/${{ github.repository }}
+          IMAGE_NAME: ggdb0_dummy${{ matrix.target_os_version }}
+          # The default value of the workflow is 22.04
+          EXPECTED_OS_VERSION: ${{ matrix.target_os_version || '22.04' }}
+          EXPECTED_SKIP_UNITTESTS: ${{ matrix.skip_unittests }}
         run: |
-          set -euo pipefail
-          echo "Pulling $IMAGE"
-          docker pull "$IMAGE"
+          set -u
+          image=${IMAGE_REPO,,}/$IMAGE_NAME:$GITHUB_SHA
+          docker pull "$image"
 
-          actual_os=$(docker run --rm "$IMAGE" printenv OS_VERSION || true)
-          actual_skip=$(docker run --rm "$IMAGE" printenv SKIP_UNITTESTS || true)
+          actual_os=$(docker run --rm "$image" printenv OS_VERSION)
+          actual_skip=$(docker run --rm "$image" printenv SKIP_UNITTESTS)
+          echo "OS_VERSION='$actual_os' SKIP_UNITTESTS='$actual_skip'"
 
-          echo "actual OS_VERSION='$actual_os'"
-          echo "actual SKIP_UNITTESTS='$actual_skip'"
-
-          [ "$actual_os" = "$EXPECTED_OS_VERSION" ] || {
-            echo "::error::OS_VERSION mismatch: expected '$EXPECTED_OS_VERSION', got '$actual_os'"
-            exit 1
-          }
-          [ "$actual_skip" = "$EXPECTED_SKIP_UNITTESTS" ] || {
-            echo "::error::SKIP_UNITTESTS mismatch: expected '$EXPECTED_SKIP_UNITTESTS', got '$actual_skip'"
-            exit 1
-          }
-          echo "::notice::Image ${IMAGE} has expected build args."
+          [ "$actual_os" = "$EXPECTED_OS_VERSION" ] ||
+            { echo "::error::OS_VERSION: expected '$EXPECTED_OS_VERSION'"; exit 1; }
+          [ "$actual_skip" = "$EXPECTED_SKIP_UNITTESTS" ] ||
+            { echo "::error::SKIP_UNITTESTS: expected '$EXPECTED_SKIP_UNITTESTS'"; exit 1; }
 
   build-cache:
+    name: Build with the cache fallback
     if: github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
       packages: write
       actions: write
-    uses: ./.github/workflows/greengage-reusable-build.yml
+    uses: $/.github/workflows/greengage-reusable-build.yml
     with:
       version: 1
       target_os: dummy
@@ -112,51 +95,61 @@ jobs:
       skip_unittests: '1'
       dockerfile_prefix: fixtures/build/Dockerfile
     secrets:
-      # Invalid token: login and push fail, workflow falls back to cache save
+      # The login and the push fail, the workflow saves the image to the cache
       ghcr_token: invalid-token
 
+  # The image is not in GHCR, so the action can take it only from the cache
   verify-cache:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    name: Verify cache
     needs: build-cache
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      contents: read
+      packages: read
       actions: read
     steps:
-      - name: Verify cache entry
+      - name: Restore and load the image
+        uses: $/.github/actions/restore-load-image
+        with:
+          version: 1
+          target_os: dummy
+          target_os_version: '00.00'
+          save_tar: 'false'
+
+      - name: Verify the image
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
-          CACHE_KEY: ggdb1_dummy00.00_${{ github.sha }}
+          IMAGE_REPO: ghcr.io/${{ github.repository }}
         run: |
-          set -euo pipefail
-          count=$(gh api \
-            "/repos/${GITHUB_REPOSITORY}/actions/caches?key=${CACHE_KEY}" \
-            --jq "[.actions_caches[] | select(.key == \"${CACHE_KEY}\")] | length")
-          echo "Cache entries for key '${CACHE_KEY}': ${count}"
-          if [ "$count" -eq 0 ]; then
-            echo "::error::Cache entry not found"
-            exit 1
-          fi
-          echo "::notice::Cache entry found."
+          set -u
+          docker image inspect "${IMAGE_REPO,,}/ggdb1_dummy00.00:$GITHUB_SHA" > /dev/null
 
   cleanup:
-    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    name: Cleanup
     needs: [verify-push, verify-cache]
+    # The token of a fork PR cannot delete packages
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       packages: write
+      actions: write
     steps:
-      - name: Delete GHCR packages
+      - name: Delete test packages and cache
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
+          GH_REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
+          set -u
           repo_name=${GITHUB_REPOSITORY#*/}
           for pkg in ggdb0_dummy ggdb0_dummy00.00 ggdb1_dummy00.00; do
-            gh api -X DELETE \
-              "/orgs/${GITHUB_REPOSITORY_OWNER}/packages/container/${repo_name}%2F${pkg}" \
-              >/dev/null 2>&1 || true
+            out=$(gh api -X DELETE \
+              "/orgs/$GITHUB_REPOSITORY_OWNER/packages/container/$repo_name%2F$pkg" 2>&1) ||
+              case $out in
+                *"Not Found"*) ;;
+                *) echo "::warning::Cannot delete the package $pkg: $out" ;;
+              esac
           done
+          gh cache delete "ggdb1_dummy00.00_$GITHUB_SHA" || true

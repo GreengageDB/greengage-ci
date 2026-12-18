@@ -73,6 +73,8 @@ jobs:
 
       # Login to GitHub Container Registry for local PRs OR push
       - name: Login to GitHub Container Registry
+        id: login
+        continue-on-error: true
         if: >
           github.event_name == 'push' ||
           (github.event_name == 'pull_request' &&
@@ -117,6 +119,7 @@ jobs:
       # Push developer's and SHA tag image for internal PRs and pushes
       - name: Push developer's and SHA tag image
         id: push
+        continue-on-error: true
         if: >
           github.event_name == 'push' ||
           (github.event_name == 'pull_request' &&
@@ -130,6 +133,11 @@ jobs:
             docker push "$IMAGE:$DEV_TAG"
           fi
           docker push "$IMAGE:${{ github.sha }}"
+
+      - name: Report that the image is only in the cache
+        if: steps.push.outcome == 'failure'
+        shell: bash
+        run: echo "::warning::The image was not pushed to GHCR. It is in the cache."
 
       # Save and cache only when push to GHCR did not succeed (fork PRs, unexpected failures)
       - name: Save SHA image
