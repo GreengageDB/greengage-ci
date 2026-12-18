@@ -5,8 +5,8 @@ on:
   pull_request:
     branches: ['**']
     paths:
-      - '.github/actions/upload-pkgs-to-release/action.yml'
-      - '.github/workflows/check-action-upload-pkgs-to-release*.yml'
+      - .github/actions/upload-pkgs-to-release/action.yml
+      - .github/workflows/check-action-upload-pkgs-to-release*.yml
 
 permissions: {}
 

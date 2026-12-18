@@ -5,8 +5,8 @@ on:
   pull_request:
     branches: ['**']
     paths:
-      - '.github/actions/docker/move-storage/action.yml'
-      - '.github/workflows/check-action-docker-move-storage.yml'
+      - .github/actions/docker/move-storage/action.yml
+      - .github/workflows/check-action-docker-move-storage.yml
 
 permissions:
   contents: read
