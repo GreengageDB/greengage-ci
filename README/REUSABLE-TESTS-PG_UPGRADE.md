@@ -7,7 +7,7 @@ It is designed to be called from a parent CI pipeline.
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-pg_upgrade.yml@v64`
+- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-pg_upgrade.yml@CI-6638`
 
 ## Purpose
 
@@ -107,7 +107,7 @@ It is designed to be called from a parent CI pipeline.
 ```yaml
 jobs:
   pg_upgrade:
-    uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-pg_upgrade.yml@v64
+    uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-pg_upgrade.yml@CI-6638
     secrets:
       ghcr_token: ${{ secrets.GITHUB_TOKEN }}
 ```
@@ -124,7 +124,7 @@ jobs:
           - target_os: ubuntu
           - target_os: ubuntu
             target_os_version: 24.04
-    uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-pg_upgrade.yml@v64
+    uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-pg_upgrade.yml@CI-6638
     with:
       target_os: ${{ matrix.target_os }}
       target_os_version: ${{ matrix.target_os_version }}
@@ -137,22 +137,22 @@ jobs:
 ```yaml
 jobs:
   pg_upgrade:
-    uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-pg_upgrade.yml@v64
+    uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-tests-pg_upgrade.yml@CI-6638
     with:
       test_script: /path/to/custom-test-script.bash
       cleanup_script: /path/to/custom-cleanup.sql
-      dump_options: '--data-only --extra-float-digits=-3'
+      dump_options: --data-only --extra-float-digits=-3
     secrets:
       ghcr_token: ${{ secrets.GITHUB_TOKEN }}
 ```
 
 ## Notes
 
-- `target_os` is validated at job start and must be `ubuntu` — any
-  other value fails the job immediately with a clear error. It is kept
-  as an input, rather than hardcoded, for consistency with the
-  matrix-style calling convention used by other reusable workflows in
-  this repository.
+- `target_os` must be `ubuntu`. If a different value is passed (for example,
+  by a generic matrix), the job is **skipped** instead of failing. This
+  prevents false-negative failures for OSes where this specific test is
+  not applicable. The input is kept for consistency with the matrix-style
+  calling convention used by other reusable workflows in this repository.
 
 - `target_os_version` is used to select the target image in the
   `Restore & Load SHA image` step and to form log and artifact names.

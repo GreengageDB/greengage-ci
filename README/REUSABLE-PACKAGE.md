@@ -6,7 +6,7 @@ It is designed to be called from a parent CI pipeline.
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-package.yml@v65`
+- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-package.yml@CI-6638`
 
 ## Purpose
 
@@ -77,7 +77,7 @@ jobs:
       contents: read
       packages: write
       actions: write
-    uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-package.yml@v65
+    uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-package.yml@CI-6638
     with:
       version: 6
       target_os: ubuntu
@@ -99,12 +99,12 @@ jobs:
           - target_os: ubuntu
             target_os_version: '24.04'
           - target_os: rockylinux
-            target_os_version: '8'
+            target_os_version: 8
     permissions:
       contents: read
       packages: write
       actions: write
-    uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-package.yml@v65
+    uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-package.yml@CI-6638
     with:
       version:             6
       target_os:           ${{ matrix.target_os }}
@@ -117,7 +117,7 @@ jobs:
 ### Custom artifact prefix
 
 ```yaml
-    uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-package.yml@v65
+    uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-package.yml@CI-6638
     with:
       version:         6
       target_os:       ubuntu

@@ -1,0 +1,76 @@
+# .github/workflows/check-workflow-<name>.yml
+name: Check workflow <name>
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - .github/workflows/greengage-reusable-<name>.yml
+      - .github/workflows/check-workflow-<name>*.yml
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # A reusable workflow needs a caller: a job with "uses:" calls it.
+  call:
+    name: Call (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: <scenario>
+            version: 7
+            target_os: ubuntu
+    permissions:
+      contents: read
+    uses: ./.github/workflows/greengage-reusable-<name>.yml
+    with:
+      version: ${{ matrix.version }}
+      target_os: ${{ matrix.target_os }}
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+
+  verify:
+    name: Verify the result
+    needs: call
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Examine the result of the call
+        shell: bash
+        env:
+          RESULT: ${{ needs.call.result }}
+        run: |
+          set -u
+          [ "$RESULT" = success ]
+
+  cleanup:
+    name: Cleanup
+    needs: verify
+    # The token of a fork PR cannot delete artifacts
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete test artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ids=$(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '.artifacts[].id')
+          for id in $ids; do
+            gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"
+          done

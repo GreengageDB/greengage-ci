@@ -1,0 +1,40 @@
+# .github/workflows/check-action-<path-with-dashes>.yml
+name: Check action <path>
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - .github/actions/<path>/action.yml
+      - .github/workflows/check-action-<path-with-dashes>.yml
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  functional:
+    name: Functional
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      - name: Uses <path> action
+        id: action
+        uses: ./.github/actions/<path>
+        with:
+          <required_input>: <value>
+
+      - name: Test result
+        shell: bash
+        env:
+          ACTUAL: ${{ steps.action.outputs.<output> }}
+        run: |
+          set -u
+          [ "$ACTUAL" = '<expected>' ]

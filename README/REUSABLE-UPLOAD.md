@@ -4,7 +4,7 @@ This workflow retags and uploads Docker images for the Greengage project to the 
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-upload.yml@v60`
+- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-upload.yml@CI-6638`
 
 ## Purpose
 
@@ -88,7 +88,6 @@ To integrate this workflow into your pipeline:
 | `target_os`         | Target operating system (e.g., `ubuntu`)          | Yes      | String  | -       |
 | `target_os_version` | Target OS version (e.g., ``, `24.04`)             | No       | String  | `''`    |
 | `skip_unittests`    | Skip unit tests during build (set to `1` to skip) | No       | String  | `''`    |
-| `python3`           | Python3 build argument (ignored)                  | No       | String  | `''`    |
 
 ### Secrets
 
@@ -115,12 +114,11 @@ To integrate this workflow into your pipeline:
       permissions:
         contents: read
         packages: write
-      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-upload.yml@v60
+      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-upload.yml@CI-6638
       with:
         version: 7
         target_os: ubuntu
         target_os_version: ''
-        python3: ''
       secrets:
         ghcr_token: ${{ secrets.GITHUB_TOKEN }}
         DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -142,7 +140,7 @@ To integrate this workflow into your pipeline:
       permissions:
         contents: read
         packages: write
-      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-upload.yml@v60
+      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-upload.yml@CI-6638
       with:
         version: 6
         target_os: ${{ matrix.target_os }}

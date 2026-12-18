@@ -1,0 +1,188 @@
+# .github/workflows/check-action-sql-dump-fetch.yml
+name: Check action sql-dump/fetch
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - .github/actions/sql-dump/fetch/action.yml
+      - .github/workflows/check-action-sql-dump-fetch*.yml
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  WORKFLOW: check-action-sql-dump-fetch-artifact.yml
+
+jobs:
+  wait-for-artifact-workflow:
+    name: Wait for artifact workflow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for Create dummy dump artifacts
+        env:
+          BRANCH: ${{ github.head_ref }}
+          TARGET_SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          for i in $(seq 1 60); do
+            run_json=$(gh run list \
+              --repo "$GITHUB_REPOSITORY" \
+              --workflow "$WORKFLOW" \
+              --branch "$BRANCH" \
+              --event pull_request \
+              --limit 10 \
+              --json databaseId,status,conclusion,headSha \
+              2>/dev/null || echo '[]')
+
+            run_id=$(jq -r --arg s1 "$TARGET_SHA" --arg s2 "$HEAD_SHA" \
+              '[.[] | select(.headSha == $s1 or .headSha == $s2)][0].databaseId // empty' \
+              <<< "$run_json")
+            status=$(jq -r --arg s1 "$TARGET_SHA" --arg s2 "$HEAD_SHA" \
+              '[.[] | select(.headSha == $s1 or .headSha == $s2)][0].status // empty' \
+              <<< "$run_json")
+            conclusion=$(jq -r --arg s1 "$TARGET_SHA" --arg s2 "$HEAD_SHA" \
+              '[.[] | select(.headSha == $s1 or .headSha == $s2)][0].conclusion // empty' \
+              <<< "$run_json")
+
+            if [ -n "$run_id" ] && [ "$status" = "completed" ]; then
+              echo "Artifact workflow run $run_id completed: $conclusion"
+              if [ "$conclusion" != "success" ]; then
+                echo "::error::Artifact workflow failed"
+                exit 1
+              fi
+              exit 0
+            fi
+
+            echo "Waiting for artifact workflow (attempt $i, status='${status}')..."
+            sleep 10
+          done
+
+          echo "::error::Timed out waiting for artifact workflow"
+          exit 1
+
+  fetch-real:
+    name: Fetch real dump ${{ matrix.version }}.x (defaults)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 6
+          - version: 7
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      - name: Fetch real SQL dump ${{ matrix.version }}.x
+        id: fetch
+        uses: ./.github/actions/sql-dump/fetch
+        with:
+          version: ${{ matrix.version }}
+
+  fetch-next:
+    name: Fetch Next dump ${{ matrix.version }}.x (${{ matrix.target_os_version }})
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 8
+            workflow_limit: 200
+            target_os_version: '22.04'
+          # - version: 8
+          #   workflow_limit: 200
+          #   target_os_version: '24.04'
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      - name: Fetch Next SQL dump ${{ matrix.version }}.x for Ubuntu ${{ matrix.target_os_version }}
+        id: fetch
+        uses: ./.github/actions/sql-dump/fetch
+        with:
+          version: ${{ matrix.version }}
+          workflow_limit: ${{ matrix.workflow_limit }}
+          target_os_version: ${{ matrix.target_os_version }}
+      - name: Verify fetched real dump
+        shell: bash
+        env:
+          SQL_DUMP: ${{ steps.fetch.outputs.sql_dump }}
+        run: |
+          echo "sql_dump=$SQL_DUMP"
+          test -n "$SQL_DUMP"
+          test -f "$SQL_DUMP"
+          test -s "$SQL_DUMP"
+          echo "::notice::Real SQL dump for version ${{ matrix.version }}.x fetched: $SQL_DUMP"
+
+  fetch-custom:
+    name: Fetch custom dump - ${{ matrix.name }}
+    needs: wait-for-artifact-workflow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: dummyos 00.00
+            version: 0
+            target_os: dummyos
+            target_os_version: '00.00'
+            artifact_prefix: dummy_ggdb
+            archive_suffix: _customsqldump
+            expected_archive: dummyos00.00_customsqldump.tar
+          - name: dummyos 22.04 special case
+            version: 0
+            target_os: dummyos
+            target_os_version: '22.04'
+            artifact_prefix: dummy_ggdb
+            archive_suffix: _customsqldump
+            expected_archive: dummyos_customsqldump.tar
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      - name: Fetch custom SQL dump
+        id: fetch
+        uses: ./.github/actions/sql-dump/fetch
+        with:
+          version: ${{ matrix.version }}
+          target_os: ${{ matrix.target_os }}
+          target_os_version: ${{ matrix.target_os_version }}
+          repo: ${{ github.repository }}
+          workflow: ${{ env.WORKFLOW }}
+          artifact_prefix: ${{ matrix.artifact_prefix }}
+          archive_suffix: ${{ matrix.archive_suffix }}
+
+      - name: Verify fetched custom dump
+        shell: bash
+        env:
+          SQL_DUMP: ${{ steps.fetch.outputs.sql_dump }}
+          EXPECTED_ARCHIVE: ${{ matrix.expected_archive }}
+        run: |
+          echo "sql_dump=$SQL_DUMP"
+          test "$SQL_DUMP" = "sqldump/dump.sql"
+          test -f "$SQL_DUMP"
+          grep -q -- '-- dummy sql dump for sql-dump/fetch test' "$SQL_DUMP"
+          test ! -f "$EXPECTED_ARCHIVE"
+          echo "::notice::Custom SQL dump fetched and archive removed."
