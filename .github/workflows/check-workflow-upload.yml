@@ -1,0 +1,215 @@
+# .github/workflows/check-workflow-upload.yml
+name: Check workflow upload
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - .github/workflows/greengage-reusable-upload.yml
+      - .github/workflows/check-workflow-upload*.yml
+      - fixtures/build/**
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  TAG: 0.01.00
+  NEWER_TAG: 0.01.01
+  TAG_WF: check-workflow-upload-tag.yml
+  TAG_PACKAGE: ggdb0_dummy00.20
+  BRANCH_PACKAGE: ggdb0_dummy00.10
+  GH_REPO: ${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+  SHA: ${{ github.event.pull_request.head.sha }}
+
+jobs:
+  # Scenario 1: a pull request. The ref is not a tag, so the workflow pushes
+  # "latest" to GHCR and "testing" to DockerHub.
+  build-branch:
+    name: Build (branch)
+    # A pull request from a fork cannot write packages to GHCR
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      packages: write
+      actions: write
+    uses: $/.github/workflows/greengage-reusable-build.yml
+    with:
+      version: 0
+      target_os: dummy
+      target_os_version: '00.10'
+      dockerfile_prefix: fixtures/build/Dockerfile
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+
+  upload-branch:
+    name: Upload (branch)
+    needs: build-branch
+    permissions:
+      contents: read
+      packages: write
+    uses: $/.github/workflows/greengage-reusable-upload.yml
+    with:
+      version: 0
+      target_os: dummy
+      target_os_version: '00.10'
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  verify-branch:
+    name: Verify branch tags
+    needs: upload-branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    env:
+      IMAGE_REPO: ghcr.io/${{ github.repository }}
+      DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+    steps:
+      - name: Login to DockerHub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Verify the tags of the image
+        shell: bash
+        run: |
+          set -u
+          ghcr=${IMAGE_REPO,,}/$BRANCH_PACKAGE
+          dh=${DH_USER,,}/$BRANCH_PACKAGE
+
+          fail() { echo "::error::$*"; exit 1; }
+          id_of() { docker pull -q "$1" > /dev/null 2>&1 && docker image inspect --format '{{.Id}}' "$1"; }
+
+          built=$(id_of "$ghcr:$GITHUB_SHA") || fail "The built image is not in GHCR"
+          [ "$(id_of "$ghcr:latest")" = "$built" ]  || fail "GHCR: latest is missing or wrong"
+          [ "$(id_of "$dh:testing")" = "$built" ]   || fail "DockerHub: testing is missing or wrong"
+          echo "::notice::The tags are correct."
+
+  # Scenario 2 and 3: a tag. Only the push event of a tag gives the ref of a tag,
+  # and a token that is not github.token starts the helper workflow.
+  tag:
+    name: Tag (${{ matrix.name }})
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: write
+      packages: write
+    strategy:
+      fail-fast: false
+      # The scenarios use the same tag
+      max-parallel: 1
+      matrix:
+        include:
+          - name: latest tag
+            newer_tag: 'false'
+          - name: not the latest tag
+            newer_tag: 'true'
+    steps:
+      - name: Prepare helpers and remove leftovers
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cat > "$RUNNER_TEMP/cleanup.sh" <<'SCRIPT'
+          set -uo pipefail
+          rc=0
+          # fails harmlessly while the workflow has never run
+          runs=$(gh run list --workflow "$TAG_WF" --branch "$TAG" --limit 20 \
+            --json databaseId,status 2>/dev/null) || runs='[]'
+          for id in $(jq -r '.[] | select(.status != "completed") | .databaseId' <<< "$runs"); do
+            gh run cancel "$id" || true
+          done
+          for t in "$TAG" "$NEWER_TAG"; do
+            if gh api "repos/$GH_REPO/git/ref/tags/$t" > /dev/null 2>&1; then
+              gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$t" || rc=1
+            fi
+          done
+          out=$(gh api -X DELETE \
+            "/orgs/${GH_REPO%%/*}/packages/container/${GH_REPO#*/}%2F$TAG_PACKAGE" 2>&1) ||
+            case $out in
+              *"Not Found"*) ;;
+              *) echo "::warning::Cannot delete the package $TAG_PACKAGE: $out" ;;
+            esac
+          exit $rc
+          SCRIPT
+
+          cat > "$RUNNER_TEMP/find-run.sh" <<'SCRIPT'
+          # usage: find-run.sh <min id, exclusive>
+          set -euo pipefail
+          for _ in $(seq 60); do
+            runs=$(gh run list --workflow "$TAG_WF" --branch "$TAG" --limit 20 \
+              --json databaseId,headSha 2>/dev/null) || runs='[]'
+            id=$(jq -r --arg sha "$SHA" --argjson min "$1" \
+              'map(select(.headSha == $sha and .databaseId > $min)) | .[0].databaseId // empty' <<< "$runs")
+            if [ -n "$id" ]; then echo "$id"; exit 0; fi
+            sleep 5
+          done
+          echo "ERROR: no new run of $TAG_WF for $TAG" >&2
+          exit 1
+          SCRIPT
+
+          bash "$RUNNER_TEMP/cleanup.sh"
+
+      - name: Push the test tags
+        id: tags
+        shell: bash
+        env:
+          # PAT: a tag that github.token pushes does not start workflows
+          PAT: ${{ secrets.TEST_RELEASE_TOKEN }}
+          NEWER: ${{ matrix.newer_tag }}
+        run: |
+          set -euo pipefail
+          [ -n "$PAT" ] || { echo "::error::The secret TEST_RELEASE_TOKEN is empty"; exit 1; }
+
+          last=$(gh api "repos/$GH_REPO/actions/runs?per_page=1" --jq '.workflow_runs[0].id // 0')
+          echo "last=$last" >> "$GITHUB_OUTPUT"
+
+          # The newer tag is on the same commit, so "git tag --merged" lists it
+          if [ "$NEWER" = true ]; then
+            GH_TOKEN=$PAT gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$NEWER_TAG" -f sha="$SHA"
+          fi
+          GH_TOKEN=$PAT gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA"
+
+      - name: Wait for the run of the helper workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          id=$(bash "$RUNNER_TEMP/find-run.sh" "${{ steps.tags.outputs.last }}")
+          echo "Run: https://github.com/$GH_REPO/actions/runs/$id"
+          gh run watch "$id" --exit-status --interval 15
+
+      - name: Cleanup
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/cleanup.sh" ]; then bash "$RUNNER_TEMP/cleanup.sh"; fi
+
+  cleanup:
+    name: Cleanup
+    needs: [verify-branch, tag]
+    # The token of a fork PR cannot delete packages
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - name: Delete the test package
+        shell: bash
+        run: |
+          set -u
+          out=$(gh api -X DELETE \
+            "/orgs/${GH_REPO%%/*}/packages/container/${GH_REPO#*/}%2F$BRANCH_PACKAGE" 2>&1) ||
+            case $out in
+              *"Not Found"*) ;;
+              *) echo "::warning::Cannot delete the package $BRANCH_PACKAGE: $out" ;;
+            esac
