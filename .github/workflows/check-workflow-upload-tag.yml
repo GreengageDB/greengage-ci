@@ -1,0 +1,106 @@
+# .github/workflows/check-workflow-upload-tag.yml
+# Helper of "Check workflow upload": the push of a tag starts it.
+# The reusable workflow takes the ref from the event, so a tag scenario needs a
+# tag push event.
+name: Check workflow upload (tag)
+
+on:
+  push:
+    tags: ['0.01.00']
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    permissions:
+      contents: read
+      packages: write
+      actions: write
+    uses: $/.github/workflows/greengage-reusable-build.yml
+    with:
+      version: 0
+      target_os: dummy
+      target_os_version: '00.20'
+      dockerfile_prefix: fixtures/build/Dockerfile
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+
+  upload:
+    name: Upload
+    needs: build
+    permissions:
+      contents: read
+      packages: write
+    uses: $/.github/workflows/greengage-reusable-upload.yml
+    with:
+      version: 0
+      target_os: dummy
+      target_os_version: '00.20'
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  verify:
+    name: Verify tags
+    needs: upload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      IMAGE_REPO: ghcr.io/${{ github.repository }}
+      IMAGE_NAME: ggdb0_dummy00.20
+      DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+    steps:
+      - name: Login to DockerHub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Verify the tags of the image
+        shell: bash
+        run: |
+          set -u
+          tag=$GITHUB_REF_NAME
+          ghcr=${IMAGE_REPO,,}/$IMAGE_NAME
+          dh=${DH_USER,,}/$IMAGE_NAME
+
+          fail() { echo "::error::$*"; exit 1; }
+          # The ID of the image is the same in every registry and under every tag
+          id_of() { docker pull -q "$1" > /dev/null 2>&1 && docker image inspect --format '{{.Id}}' "$1"; }
+
+          built=$(id_of "$ghcr:$GITHUB_SHA") || fail "The built image is not in GHCR"
+
+          # The scenario: with the newer tag 0.01.01 the tag is not the latest
+          if gh api "repos/$GH_REPO/git/ref/tags/0.01.01" > /dev/null 2>&1; then
+            expect_latest=false
+          else
+            expect_latest=true
+          fi
+          echo "Tag $tag, expect latest: $expect_latest"
+
+          [ "$(id_of "$ghcr:$tag")" = "$built" ] || fail "GHCR: the tag $tag is missing or wrong"
+          [ "$(id_of "$dh:$tag")" = "$built" ]   || fail "DockerHub: the tag $tag is missing or wrong"
+
+          # The workflow does not push the GHCR tag "latest" for a git tag. The
+          # README file says that it does: decide which one is correct.
+          if id_of "$ghcr:latest" > /dev/null; then
+            fail "GHCR: the tag latest exists after a push of a git tag"
+          fi
+
+          latest=$(id_of "$dh:latest") || latest=''
+          if [ "$expect_latest" = true ]; then
+            [ "$latest" = "$built" ] || fail "DockerHub: latest must be this image"
+          else
+            [ "$latest" != "$built" ] || fail "DockerHub: latest must not be this image"
+          fi
+          echo "::notice::The tags are correct."
