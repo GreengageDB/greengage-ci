@@ -8,7 +8,7 @@ Tests RPM package installation inside a Docker container.
 - name: Test rpm package installation
   uses: greengagedb/greengage-ci/.github/actions/tests/install/rpm@CI-6638
   with:
-    test_docker: rockylinux:8'                  # REQUIRED
+    test_docker: rockylinux:8                   # REQUIRED
     artifact_name: rpm-packages-rockylinux8     # REQUIRED
     add_greengage_repo: 'true'                  # Optional (default)
     greengage_repo_url: https://greengagedb.org # Optional (default)
