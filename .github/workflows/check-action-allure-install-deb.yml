@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: ['**']
     paths:
-      - '.github/actions/allure/install/deb/**'
+      - '.github/actions/allure/install/deb/action.yml'
       - '.github/workflows/check-action-allure-install-deb.yml'
 
 permissions:

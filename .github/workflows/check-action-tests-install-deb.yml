@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: ['**']
     paths:
-      - '.github/actions/tests/install/deb/**'
+      - '.github/actions/tests/install/deb/action.yml'
       - '.github/workflows/check-action-tests-install-deb.yml'
 
 permissions: {}

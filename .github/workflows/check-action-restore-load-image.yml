@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: ['**']
     paths:
-      - '.github/actions/restore-load-image/**'
+      - '.github/actions/restore-load-image/action.yml'
       - '.github/workflows/check-action-restore-load-image*.yml'
 
 permissions: {}

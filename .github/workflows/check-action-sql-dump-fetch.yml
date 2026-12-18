@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: ['**']
     paths:
-      - '.github/actions/sql-dump/fetch/**'
+      - '.github/actions/sql-dump/fetch/action.yml'
       - '.github/workflows/check-action-sql-dump-fetch*.yml'
 
 permissions: {}

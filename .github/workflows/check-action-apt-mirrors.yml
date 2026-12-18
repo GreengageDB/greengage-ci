@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: ['**']
     paths:
-      - '.github/actions/apt/mirrors/**'
+      - '.github/actions/apt/mirrors/action.yml'
       - '.github/workflows/check-action-apt-mirrors.yml'
 
 permissions:
