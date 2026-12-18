@@ -89,9 +89,10 @@ jobs:
       actions: write
     uses: $/.github/workflows/greengage-reusable-build.yml
     with:
-      version: 1
+      version: 0
       target_os: dummy
-      target_os_version: '00.00'
+      # Not 00.00: the image of the push scenario has this name in GHCR
+      target_os_version: '00.01'
       skip_unittests: '1'
       dockerfile_prefix: fixtures/build/Dockerfile
     secrets:
@@ -112,9 +113,9 @@ jobs:
       - name: Restore and load the image
         uses: $/.github/actions/restore-load-image
         with:
-          version: 1
+          version: 0
           target_os: dummy
-          target_os_version: '00.00'
+          target_os_version: '00.01'
           save_tar: 'false'
 
       - name: Verify the image
@@ -123,7 +124,7 @@ jobs:
           IMAGE_REPO: ghcr.io/${{ github.repository }}
         run: |
           set -u
-          docker image inspect "${IMAGE_REPO,,}/ggdb1_dummy00.00:$GITHUB_SHA" > /dev/null
+          docker image inspect "${IMAGE_REPO,,}/ggdb0_dummy00.01:$GITHUB_SHA" > /dev/null
 
   cleanup:
     name: Cleanup
@@ -144,7 +145,7 @@ jobs:
         run: |
           set -u
           repo_name=${GITHUB_REPOSITORY#*/}
-          for pkg in ggdb0_dummy ggdb0_dummy00.00 ggdb1_dummy00.00; do
+          for pkg in ggdb0_dummy ggdb0_dummy00.00; do
             out=$(gh api -X DELETE \
               "/orgs/$GITHUB_REPOSITORY_OWNER/packages/container/$repo_name%2F$pkg" 2>&1) ||
               case $out in
@@ -152,4 +153,4 @@ jobs:
                 *) echo "::warning::Cannot delete the package $pkg: $out" ;;
               esac
           done
-          gh cache delete "ggdb1_dummy00.00_$GITHUB_SHA" || true
+          gh cache delete "ggdb0_dummy00.01_$GITHUB_SHA" || true
