@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# scripts/set-refs.sh
+# scripts/set-refs.bash
 # Set the ref of changed workflows and actions in *.md and examples/.
-#   usage: set-refs.sh <base revision> <head branch> <new ref>
+#   usage: set-refs.bash <base revision> <head branch> <new ref>
 set -euo pipefail
 
 base=$1 head=$2 ref=$3

@@ -38,7 +38,7 @@ development branch (`@CI-NNNN`) remains. A draft is not examined.
 To run the script locally:
 
 ```bash
-bash scripts/set-refs.sh origin/<base> <head-branch> <ref>
+bash scripts/set-refs.bash origin/<base> <head-branch> <ref>
 ```
 
 ## Version tags
