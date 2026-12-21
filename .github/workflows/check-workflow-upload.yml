@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  TAG: 0.01.00
-  NEWER_TAG: 0.01.01
+  # The tags of the scenarios and the newer tag of the second scenario
+  ALL_TAGS: 0.01.10 0.01.20 0.01.21
   TAG_WF: check-workflow-upload-tag.yml
   TAG_PACKAGE: ggdb0_dummy00.20
   BRANCH_PACKAGE: ggdb0_dummy00.10
@@ -60,7 +60,6 @@ jobs:
             "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$SCENARIO" |
             docker build -q -t "$image" - > /dev/null
           docker push -q "$image" > /dev/null
-
   upload-branch:
     name: Upload (branch)
     needs: seed-branch
@@ -109,7 +108,8 @@ jobs:
           echo "::notice::The tags are correct."
 
   # Scenario 2 and 3: a tag. Only the push event of a tag gives the ref of a tag,
-  # and a token that is not github.token starts the helper workflow.
+  # and a token that is not github.token starts the helper workflow. Each
+  # scenario has its own tag, so the runs of the helper have different names.
   tag:
     name: Tag (${{ matrix.name }})
     if: github.event.pull_request.head.repo.full_name == github.repository
@@ -119,32 +119,60 @@ jobs:
       contents: write
       actions: write
       packages: write
+    env:
+      TAG: ${{ matrix.tag }}
+      NEWER_TAG: ${{ matrix.newer_tag }}
     strategy:
       fail-fast: false
-      # The scenarios use the same tag
+      # The scenarios use tags of the same commit: "git tag --merged" lists all
       max-parallel: 1
       matrix:
         include:
           - name: latest tag
-            newer_tag: 'false'
+            tag: 0.01.10
+            newer_tag: ''
           - name: not the latest tag
-            newer_tag: 'true'
+            tag: 0.01.20
+            newer_tag: 0.01.21
     steps:
       - name: Prepare helpers and remove leftovers
         shell: bash
+        env:
+          DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           set -euo pipefail
 
           cat > "$RUNNER_TEMP/cleanup.sh" <<'SCRIPT'
+          dh_delete_repo() {
+            local repo=$1 token code url
+            if [ -z "${DH_USER:-}" ] || [ -z "${DH_TOKEN:-}" ]; then return 0; fi
+            token=$(curl -sS -X POST https://hub.docker.com/v2/auth/token \
+              -H 'Content-Type: application/json' \
+              -d "$(jq -nc --arg u "$DH_USER" --arg s "$DH_TOKEN" '{identifier: $u, secret: $s}')" |
+              jq -r '.access_token // empty') || token=''
+            if [ -z "$token" ]; then
+              echo "::warning::Cannot get a DockerHub token. The repository $repo stays."
+              return 0
+            fi
+            code=000
+            for url in "https://hub.docker.com/v2/repositories/${DH_USER,,}/$repo/" \
+                       "https://hub.docker.com/v2/namespaces/${DH_USER,,}/repositories/$repo"; do
+              code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE \
+                -H "Authorization: Bearer $token" "$url") || code=000
+              case $code in 2?? | 404) return 0 ;; esac
+            done
+            echo "::warning::Cannot delete the DockerHub repository $repo (HTTP $code). The token needs the permission to delete."
+          }
+
           set -uo pipefail
           rc=0
           # fails harmlessly while the workflow has never run
-          runs=$(gh run list --workflow "$TAG_WF" --branch "$TAG" --limit 20 \
-            --json databaseId,status 2>/dev/null) || runs='[]'
-          for id in $(jq -r '.[] | select(.status != "completed") | .databaseId' <<< "$runs"); do
+          for id in $(gh run list --workflow "$TAG_WF" --limit 20 --json databaseId,status \
+              --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
             gh run cancel "$id" || true
           done
-          for t in "$TAG" "$NEWER_TAG"; do
+          for t in $ALL_TAGS; do
             if gh api "repos/$GH_REPO/git/ref/tags/$t" > /dev/null 2>&1; then
               gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$t" || rc=1
             fi
@@ -155,6 +183,7 @@ jobs:
               *"Not Found"*) ;;
               *) echo "::warning::Cannot delete the package $TAG_PACKAGE: $out" ;;
             esac
+          dh_delete_repo "$TAG_PACKAGE"
           exit $rc
           SCRIPT
 
@@ -188,7 +217,7 @@ jobs:
         env:
           PACKAGE: ${{ env.TAG_PACKAGE }}
           IMAGE_SHA: ${{ github.event.pull_request.head.sha }}
-          SCENARIO: ${{ matrix.newer_tag }}
+          SCENARIO: ${{ matrix.tag }}
         run: |
           set -euo pipefail
           image=ghcr.io/${GITHUB_REPOSITORY,,}/$PACKAGE:$IMAGE_SHA
@@ -197,14 +226,12 @@ jobs:
             "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$SCENARIO" |
             docker build -q -t "$image" - > /dev/null
           docker push -q "$image" > /dev/null
-
       - name: Push the test tags
         id: tags
         shell: bash
         env:
           # PAT: a tag that github.token pushes does not start workflows
           PAT: ${{ secrets.TEST_RELEASE_TOKEN }}
-          NEWER: ${{ matrix.newer_tag }}
         run: |
           set -euo pipefail
           [ -n "$PAT" ] || { echo "::error::The secret TEST_RELEASE_TOKEN is empty"; exit 1; }
@@ -213,7 +240,7 @@ jobs:
           echo "last=$last" >> "$GITHUB_OUTPUT"
 
           # The newer tag is on the same commit, so "git tag --merged" lists it
-          if [ "$NEWER" = true ]; then
+          if [ -n "$NEWER_TAG" ]; then
             GH_TOKEN=$PAT gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$NEWER_TAG" -f sha="$SHA"
           fi
           GH_TOKEN=$PAT gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA"
@@ -235,6 +262,9 @@ jobs:
       - name: Cleanup
         if: always()
         shell: bash
+        env:
+          DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           if [ -f "$RUNNER_TEMP/cleanup.sh" ]; then bash "$RUNNER_TEMP/cleanup.sh"; fi
 
@@ -248,13 +278,37 @@ jobs:
     permissions:
       packages: write
     steps:
-      - name: Delete the test package
+      - name: Delete the test package and the DockerHub repository
         shell: bash
+        env:
+          DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          set -u
+          dh_delete_repo() {
+            local repo=$1 token code url
+            if [ -z "${DH_USER:-}" ] || [ -z "${DH_TOKEN:-}" ]; then return 0; fi
+            token=$(curl -sS -X POST https://hub.docker.com/v2/auth/token \
+              -H 'Content-Type: application/json' \
+              -d "$(jq -nc --arg u "$DH_USER" --arg s "$DH_TOKEN" '{identifier: $u, secret: $s}')" |
+              jq -r '.access_token // empty') || token=''
+            if [ -z "$token" ]; then
+              echo "::warning::Cannot get a DockerHub token. The repository $repo stays."
+              return 0
+            fi
+            code=000
+            for url in "https://hub.docker.com/v2/repositories/${DH_USER,,}/$repo/" \
+                       "https://hub.docker.com/v2/namespaces/${DH_USER,,}/repositories/$repo"; do
+              code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE \
+                -H "Authorization: Bearer $token" "$url") || code=000
+              case $code in 2?? | 404) return 0 ;; esac
+            done
+            echo "::warning::Cannot delete the DockerHub repository $repo (HTTP $code). The token needs the permission to delete."
+          }
+
           out=$(gh api -X DELETE \
             "/orgs/${GH_REPO%%/*}/packages/container/${GH_REPO#*/}%2F$BRANCH_PACKAGE" 2>&1) ||
             case $out in
               *"Not Found"*) ;;
               *) echo "::warning::Cannot delete the package $BRANCH_PACKAGE: $out" ;;
             esac
+          dh_delete_repo "$BRANCH_PACKAGE"

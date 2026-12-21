@@ -4,10 +4,11 @@
 # tag push event. The main workflow puts the image to GHCR before it pushes the
 # tag.
 name: Check workflow upload (tag)
+run-name: Tag ${{ github.ref_name }}, ${{ github.ref_name == '0.01.10' && 'the latest tag' || 'not the latest tag' }}
 
 on:
   push:
-    tags: ['0.01.00']
+    tags: ['0.01.10', '0.01.20']
 
 permissions: {}
 
@@ -36,11 +37,8 @@ jobs:
     needs: upload
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    permissions:
-      contents: read
+    permissions: {}
     env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
       IMAGE_REPO: ghcr.io/${{ github.repository }}
       IMAGE_NAME: ggdb0_dummy00.20
       DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -67,12 +65,12 @@ jobs:
           # not look like a tag of this run
           built=$(id_of "$ghcr:$GITHUB_SHA") || fail "The test image is not in GHCR"
 
-          # The scenario: with the newer tag 0.01.01 the tag is not the latest
-          if gh api "repos/$GH_REPO/git/ref/tags/0.01.01" > /dev/null 2>&1; then
-            expect_latest=false
-          else
-            expect_latest=true
-          fi
+          # The scenarios: the main workflow pushes 0.01.21 together with 0.01.20
+          case $tag in
+            0.01.10) expect_latest=true ;;
+            0.01.20) expect_latest=false ;;
+            *) fail "Unknown test tag $tag" ;;
+          esac
           latest=$(id_of "$dh:latest") || latest=''
           echo "::notice::Tag $tag, expect latest: $expect_latest"
           echo "::notice::built=$built latest=${latest:-none}"
