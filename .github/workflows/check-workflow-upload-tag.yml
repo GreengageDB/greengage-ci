@@ -1,7 +1,8 @@
 # .github/workflows/check-workflow-upload-tag.yml
 # Helper of "Check workflow upload": the push of a tag starts it.
 # The reusable workflow takes the ref from the event, so a tag scenario needs a
-# tag push event.
+# tag push event. The main workflow puts the image to GHCR before it pushes the
+# tag.
 name: Check workflow upload (tag)
 
 on:
@@ -15,24 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build
-    permissions:
-      contents: read
-      packages: write
-      actions: write
-    uses: $/.github/workflows/greengage-reusable-build.yml
-    with:
-      version: 0
-      target_os: dummy
-      target_os_version: '00.20'
-      dockerfile_prefix: fixtures/build/Dockerfile
-    secrets:
-      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
-
   upload:
     name: Upload
-    needs: build
     permissions:
       contents: read
       packages: write
@@ -78,7 +63,9 @@ jobs:
           # The ID of the image is the same in every registry and under every tag
           id_of() { docker pull -q "$1" > /dev/null 2>&1 && docker image inspect --format '{{.Id}}' "$1"; }
 
-          built=$(id_of "$ghcr:$GITHUB_SHA") || fail "The built image is not in GHCR"
+          # The image of every run is different, so a tag of an earlier run does
+          # not look like a tag of this run
+          built=$(id_of "$ghcr:$GITHUB_SHA") || fail "The test image is not in GHCR"
 
           # The scenario: with the newer tag 0.01.01 the tag is not the latest
           if gh api "repos/$GH_REPO/git/ref/tags/0.01.01" > /dev/null 2>&1; then
@@ -86,8 +73,9 @@ jobs:
           else
             expect_latest=true
           fi
-          echo "::notice::Tag $tag, newer tag 0.01.01 exists: $([ "$expect_latest" = true ] && echo no || echo yes)"
-          echo "::notice::The built image: $built"
+          latest=$(id_of "$dh:latest") || latest=''
+          echo "::notice::Tag $tag, expect latest: $expect_latest"
+          echo "::notice::built=$built latest=${latest:-none}"
 
           [ "$(id_of "$ghcr:$tag")" = "$built" ] || fail "GHCR: the tag $tag is missing or wrong"
           [ "$(id_of "$dh:$tag")" = "$built" ]   || fail "DockerHub: the tag $tag is missing or wrong"
@@ -98,8 +86,6 @@ jobs:
             fail "GHCR: the tag latest exists after a push of a git tag"
           fi
 
-          latest=$(id_of "$dh:latest") || latest=''
-          echo "::notice::DockerHub latest: ${latest:-none}"
           if [ "$expect_latest" = true ]; then
             [ "$latest" = "$built" ] || fail "DockerHub: latest must be this image"
           else

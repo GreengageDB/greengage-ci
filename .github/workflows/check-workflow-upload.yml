@@ -7,7 +7,6 @@ on:
     paths:
       - .github/workflows/greengage-reusable-upload.yml
       - .github/workflows/check-workflow-upload*.yml
-      - fixtures/build/**
 
 permissions: {}
 
@@ -26,28 +25,45 @@ env:
   SHA: ${{ github.event.pull_request.head.sha }}
 
 jobs:
+  # The upload workflow needs only the image in GHCR. The build workflow has its
+  # own test, so the tests put a new image to GHCR instead of the build.
+
   # Scenario 1: a pull request. The ref is not a tag, so the workflow pushes
   # "latest" to GHCR and "testing" to DockerHub.
-  build-branch:
-    name: Build (branch)
+  seed-branch:
+    name: Put the image to GHCR (branch)
     # A pull request from a fork cannot write packages to GHCR
     if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
-      contents: read
       packages: write
-      actions: write
-    uses: $/.github/workflows/greengage-reusable-build.yml
-    with:
-      version: 0
-      target_os: dummy
-      target_os_version: '00.10'
-      dockerfile_prefix: fixtures/build/Dockerfile
-    secrets:
-      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+    env:
+      PACKAGE: ${{ env.BRANCH_PACKAGE }}
+      IMAGE_SHA: ${{ github.sha }}
+      SCENARIO: branch
+    steps:
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push the test image
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=ghcr.io/${GITHUB_REPOSITORY,,}/$PACKAGE:$IMAGE_SHA
+          # A new image for every run: the label makes the ID of the image different
+          printf 'FROM alpine:3\nLABEL org.opencontainers.image.source=https://github.com/%s\nLABEL test-run=%s\n' \
+            "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$SCENARIO" |
+            docker build -q -t "$image" - > /dev/null
+          docker push -q "$image" > /dev/null
 
   upload-branch:
     name: Upload (branch)
-    needs: build-branch
+    needs: seed-branch
     permissions:
       contents: read
       packages: write
@@ -87,9 +103,9 @@ jobs:
           fail() { echo "::error::$*"; exit 1; }
           id_of() { docker pull -q "$1" > /dev/null 2>&1 && docker image inspect --format '{{.Id}}' "$1"; }
 
-          built=$(id_of "$ghcr:$GITHUB_SHA") || fail "The built image is not in GHCR"
-          [ "$(id_of "$ghcr:latest")" = "$built" ]  || fail "GHCR: latest is missing or wrong"
-          [ "$(id_of "$dh:testing")" = "$built" ]   || fail "DockerHub: testing is missing or wrong"
+          built=$(id_of "$ghcr:$GITHUB_SHA") || fail "The test image is not in GHCR"
+          [ "$(id_of "$ghcr:latest")" = "$built" ] || fail "GHCR: latest is missing or wrong"
+          [ "$(id_of "$dh:testing")" = "$built" ]  || fail "DockerHub: testing is missing or wrong"
           echo "::notice::The tags are correct."
 
   # Scenario 2 and 3: a tag. Only the push event of a tag gives the ref of a tag,
@@ -158,6 +174,29 @@ jobs:
           SCRIPT
 
           bash "$RUNNER_TEMP/cleanup.sh"
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # The image must be in GHCR before the tag is pushed
+      - name: Build and push the test image
+        shell: bash
+        env:
+          PACKAGE: ${{ env.TAG_PACKAGE }}
+          IMAGE_SHA: ${{ github.event.pull_request.head.sha }}
+          SCENARIO: ${{ matrix.newer_tag }}
+        run: |
+          set -euo pipefail
+          image=ghcr.io/${GITHUB_REPOSITORY,,}/$PACKAGE:$IMAGE_SHA
+          # A new image for every run: the label makes the ID of the image different
+          printf 'FROM alpine:3\nLABEL org.opencontainers.image.source=https://github.com/%s\nLABEL test-run=%s\n' \
+            "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$SCENARIO" |
+            docker build -q -t "$image" - > /dev/null
+          docker push -q "$image" > /dev/null
 
       - name: Push the test tags
         id: tags
