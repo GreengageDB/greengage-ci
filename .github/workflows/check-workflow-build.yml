@@ -26,7 +26,7 @@ jobs:
         include:
           - name: no version
           - name: with version
-            target_os_version: '00.00'
+            target_os_version: '_build'
             skip_unittests: '1'
     permissions:
       contents: read
@@ -35,7 +35,7 @@ jobs:
     uses: $/.github/workflows/greengage-reusable-build.yml
     with:
       version: 0
-      target_os: dummy
+      target_os: dummyos
       target_os_version: ${{ matrix.target_os_version }}
       skip_unittests: ${{ matrix.skip_unittests }}
       dockerfile_prefix: fixtures/build/Dockerfile
@@ -55,14 +55,14 @@ jobs:
         include:
           - name: no version
           - name: with version
-            target_os_version: '00.00'
+            target_os_version: '_build'
             skip_unittests: '1'
     steps:
       - name: Verify the image in GHCR and the build arguments
         shell: bash
         env:
           IMAGE_REPO: ghcr.io/${{ github.repository }}
-          IMAGE_NAME: ggdb0_dummy${{ matrix.target_os_version }}
+          IMAGE_NAME: ggdb0_dummyos${{ matrix.target_os_version }}
           # The default value of the workflow is 22.04
           EXPECTED_OS_VERSION: ${{ matrix.target_os_version || '22.04' }}
           EXPECTED_SKIP_UNITTESTS: ${{ matrix.skip_unittests }}
@@ -90,9 +90,9 @@ jobs:
     uses: $/.github/workflows/greengage-reusable-build.yml
     with:
       version: 0
-      target_os: dummy
-      # Not 00.00: the image of the push scenario has this name in GHCR
-      target_os_version: '00.01'
+      target_os: dummyos
+      # Not _build: the image of the push scenario has this name in GHCR
+      target_os_version: '_cached'
       skip_unittests: '1'
       dockerfile_prefix: fixtures/build/Dockerfile
     secrets:
@@ -114,8 +114,8 @@ jobs:
         uses: $/.github/actions/restore-load-image
         with:
           version: 0
-          target_os: dummy
-          target_os_version: '00.01'
+          target_os: dummyos
+          target_os_version: '_cached'
           save_tar: 'false'
 
       - name: Verify the image
@@ -124,7 +124,7 @@ jobs:
           IMAGE_REPO: ghcr.io/${{ github.repository }}
         run: |
           set -u
-          docker image inspect "${IMAGE_REPO,,}/ggdb0_dummy00.01:$GITHUB_SHA" > /dev/null
+          docker image inspect "${IMAGE_REPO,,}/ggdb0_dummyos_cached:$GITHUB_SHA" > /dev/null
 
   cleanup:
     name: Cleanup
@@ -145,7 +145,7 @@ jobs:
         run: |
           set -u
           repo_name=${GITHUB_REPOSITORY#*/}
-          for pkg in ggdb0_dummy ggdb0_dummy00.00; do
+          for pkg in ggdb0_dummyos ggdb0_dummyos_build; do
             out=$(gh api -X DELETE \
               "/orgs/$GITHUB_REPOSITORY_OWNER/packages/container/$repo_name%2F$pkg" 2>&1) ||
               case $out in
@@ -153,4 +153,4 @@ jobs:
                 *) echo "::warning::Cannot delete the package $pkg: $out" ;;
               esac
           done
-          gh cache delete "ggdb0_dummy00.01_$GITHUB_SHA" || true
+          gh cache delete "ggdb0_dummyos_cached_$GITHUB_SHA" || true
