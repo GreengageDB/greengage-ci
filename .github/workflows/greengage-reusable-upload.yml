@@ -72,7 +72,7 @@ jobs:
 
       - name: Pull ${{ env.GHCR_REPO }}/${{ env.IMAGE }}
         shell: bash
-        run: docker pull "${GHCR_REPO,,}/${IMAGE,,}"
+        run: docker pull "${GHCR_REPO,,}/${IMAGE,,}:${{ github.sha }}"
 
       # Login to DockerHub is conditional
       # For greengagedb/greengage: mandatory (failure will stop workflow)
