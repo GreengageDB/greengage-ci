@@ -185,7 +185,13 @@ jobs:
           set -euo pipefail
           id=$(bash "$RUNNER_TEMP/find-run.sh" "${{ steps.tags.outputs.last }}")
           echo "Run: https://github.com/$GH_REPO/actions/runs/$id"
-          gh run watch "$id" --exit-status --interval 15
+          if ! gh run watch "$id" --exit-status --interval 15; then
+            echo "::group::Failed steps of the helper run"
+            gh run view "$id" --log-failed | tail -n 60
+            echo "::endgroup::"
+            echo "::error::The helper run failed: https://github.com/$GH_REPO/actions/runs/$id"
+            exit 1
+          fi
 
       - name: Cleanup
         if: always()

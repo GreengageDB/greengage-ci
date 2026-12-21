@@ -86,7 +86,8 @@ jobs:
           else
             expect_latest=true
           fi
-          echo "Tag $tag, expect latest: $expect_latest"
+          echo "::notice::Tag $tag, newer tag 0.01.01 exists: $([ "$expect_latest" = true ] && echo no || echo yes)"
+          echo "::notice::The built image: $built"
 
           [ "$(id_of "$ghcr:$tag")" = "$built" ] || fail "GHCR: the tag $tag is missing or wrong"
           [ "$(id_of "$dh:$tag")" = "$built" ]   || fail "DockerHub: the tag $tag is missing or wrong"
@@ -98,6 +99,7 @@ jobs:
           fi
 
           latest=$(id_of "$dh:latest") || latest=''
+          echo "::notice::DockerHub latest: ${latest:-none}"
           if [ "$expect_latest" = true ]; then
             [ "$latest" = "$built" ] || fail "DockerHub: latest must be this image"
           else
