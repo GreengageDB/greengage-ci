@@ -40,6 +40,8 @@ jobs:
   upload:
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ inputs.job_timeout }}
+    # The job publishes images, so it must not restore a cache
+    cache-mode: none
     permissions:
       contents: read  # Explicit for default behavior
       packages: write # Required to push to GHCR
