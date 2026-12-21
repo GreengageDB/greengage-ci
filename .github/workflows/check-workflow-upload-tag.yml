@@ -25,8 +25,8 @@ jobs:
     uses: $/.github/workflows/greengage-reusable-upload.yml
     with:
       version: 0
-      target_os: dummy
-      target_os_version: '00.20'
+      target_os: dummyos
+      target_os_version: '_upload'
     secrets:
       ghcr_token: ${{ secrets.GITHUB_TOKEN }}
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -40,7 +40,7 @@ jobs:
     permissions: {}
     env:
       IMAGE_REPO: ghcr.io/${{ github.repository }}
-      IMAGE_NAME: ggdb0_dummy00.20
+      IMAGE_NAME: ggdb0_dummyos_upload
       DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
     steps:
       - name: Login to DockerHub
@@ -83,6 +83,8 @@ jobs:
           if id_of "$ghcr:latest" > /dev/null; then
             fail "GHCR: the tag latest exists after a push of a git tag"
           fi
+          # The tag "testing" is for the branches only
+          [ "$(id_of "$dh:testing")" != "$built" ] || fail "DockerHub: testing is set by a git tag"
 
           if [ "$expect_latest" = true ]; then
             [ "$latest" = "$built" ] || fail "DockerHub: latest must be this image"
