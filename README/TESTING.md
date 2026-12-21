@@ -37,8 +37,14 @@ concurrency:
 
 ## Test data
 
-- Use version `0.00.00` and the package name `greengage0`. Do not use names or
-  versions of real releases.
+ ## Test data
+ 
+- Use version `0.00.00` and the package name `greengage0` for the packages.
+  Do not use names or versions of real releases.
+- Use the fake OS `dummyos` for the Docker images. The suffix of the OS version
+  is the name of the test, for example `_build`, `_cached`, or `_upload`. The
+  image of a test is `ggdb0_dummyos<suffix>`, so the tests do not share a
+  package.
 - Set `retention-days: 1` for test artifacts.
 - Delete temporary artifacts, images, tags, and releases with `if: always()`.
 
