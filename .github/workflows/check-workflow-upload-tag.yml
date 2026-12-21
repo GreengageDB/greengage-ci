@@ -33,7 +33,6 @@ jobs:
   upload:
     name: Upload
     needs: build
-    cache-mode: none # The tag run publishes images: it does not use the cache
     permissions:
       contents: read
       packages: write
