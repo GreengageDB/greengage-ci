@@ -284,7 +284,7 @@ fix_targets() {
       if target_is_covered "$wf" "$root"; then
         continue
       fi
-      yq -i --arg p "$target_path" '.["on"].pull_request.paths += [$p]' "$wf"
+      P="$target_path" yq -i '.["on"].pull_request.paths += [strenv(P)]' "$wf"
       echo "$wf: add $target_path"
     done < <(reverse_users_of "$root")
   done
