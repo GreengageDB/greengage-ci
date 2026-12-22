@@ -1,19 +1,16 @@
 # .github/workflows/check-action-tests-install-deb.yml
 name: Check action tests/install/deb
-
 on:
   pull_request:
     branches: ['**']
     paths:
+      - .github/actions/download-artifact-retry/action.yml
       - .github/actions/tests/install/deb/action.yml
       - .github/workflows/check-action-tests-install-deb.yml
-
 permissions: {}
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
-
 jobs:
   functional:
     name: ${{ matrix.image }} (${{ matrix.case }})
@@ -29,7 +26,6 @@ jobs:
     steps:
       - name: Git checkout
         uses: actions/checkout@v7
-
       # "broken" depends on a missing package, so the action must fail
       - name: Build test package
         id: build
@@ -51,7 +47,6 @@ jobs:
           fi
           dpkg-deb --root-owner-group --build "$root" "$RUNNER_TEMP/out/greengage0_0.00.00_all.deb"
           echo "artifact=deb-test-${IMAGE//[^a-z0-9.]/-}-$CASE" >> "$GITHUB_OUTPUT"
-
       - name: Upload test package
         uses: actions/upload-artifact@v7
         with:
@@ -59,7 +54,6 @@ jobs:
           path: ${{ runner.temp }}/out/*.deb
           if-no-files-found: error
           retention-days: 1
-
       - name: Uses tests/install/deb action
         id: install
         continue-on-error: ${{ matrix.case == 'broken' }}
@@ -70,7 +64,6 @@ jobs:
           add_greengage_repo: 'true'
           pre_install_commands: touch /tmp/pre-install-done
           verify_commands: test -f /tmp/pre-install-done && test -f /etc/apt/sources.list.d/greengagedb.list && greengage0
-
       - name: Test result
         shell: bash
         env:
@@ -89,7 +82,6 @@ jobs:
             # it must fail at install, not earlier (network, image pull, etc.)
             grep -F 'apt-get install -y /deb-packages' summary/SUMMARY.md
           fi
-
   cleanup:
     name: Cleanup
     needs: functional

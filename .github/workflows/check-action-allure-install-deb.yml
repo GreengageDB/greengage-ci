@@ -1,20 +1,17 @@
 # .github/workflows/check-action-allure-install-deb.yml
 name: Check action allure/install/deb
-
 on:
   pull_request:
     branches: ['**']
     paths:
       - .github/actions/allure/install/deb/action.yml
+      - .github/actions/apt/mirrors/action.yml
       - .github/workflows/check-action-allure-install-deb.yml
-
 permissions:
   contents: read
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
-
 jobs:
   functional:
     name: Functional (${{ matrix.version }})
@@ -32,18 +29,15 @@ jobs:
     steps:
       - name: Git checkout
         uses: actions/checkout@v7
-      
       - name: Uses allure/install/deb with defaults
         if: matrix.version == 'default'
         uses: ./.github/actions/allure/install/deb
-        
       - name: Uses allure/install/deb with ${{ matrix.version }}
         if: matrix.version != 'default'
         uses: ./.github/actions/allure/install/deb
         with:
           version: ${{ matrix.version }}
-          sha256:  ${{ matrix.sha256 }}
-          
+          sha256: ${{ matrix.sha256 }}
       - name: Test installed ${{ matrix.version == 'default' && '2.46.2' || matrix.version }}
         shell: bash
         env:
