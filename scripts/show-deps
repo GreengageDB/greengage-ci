@@ -270,8 +270,13 @@ fix_targets() {
       if target_is_covered "$wf" "$root"; then
         continue
       fi
-      P="$target_path" yq -i '.["on"].pull_request.paths += [strenv(P)]' "$wf"
-      echo "- ${wf#.github/workflows/}: add $target_path"
+      P="$target_path" yq -i '
+        .["on"].pull_request.paths |= (
+          (([.[] | select(test("^!") | not)] + [strenv(P)]) | sort_by(downcase))
+          + ([.[] | select(test("^!"))] | sort_by(downcase))
+        )
+      ' "$wf"
+      echo "- ${wf#.github/workflows/}: $target_path"
     done < <(reverse_users_of "$root")
   done
 }
