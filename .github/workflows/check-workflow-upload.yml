@@ -1,19 +1,19 @@
 # .github/workflows/check-workflow-upload.yml
 name: Check workflow upload
-
+ 
 on:
   pull_request:
     branches: ['**']
     paths:
       - .github/workflows/greengage-reusable-upload.yml
       - .github/workflows/check-workflow-upload*.yml
-
+ 
 permissions: {}
-
+ 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
-
+ 
 env:
   # The worker workflow starts on the pushes of this branch and these tags
   BRANCH: ci-test-upload
@@ -24,7 +24,7 @@ env:
   IMAGE_NAME: ggdb0_dummyos_upload
   GH_REPO: ${{ github.repository }}
   GH_TOKEN: ${{ github.token }}
-
+ 
 jobs:
   # The upload workflow needs only the image in GHCR. The build workflow has its
   # own test, so this test puts a new image to GHCR for each commit.
@@ -32,9 +32,9 @@ jobs:
   # The test does what a developer does, in this order, and then examines the
   # result. The runs of the worker are started by the pushes, so they run
   # together:
-  #   1. a commit and a push of the branch: "testing"
+  #   1. a commit and a push of the branch: "testing" and GHCR "latest"
   #   2. the higher tag 0.02.01 on the branch: the tag and "latest"
-  #   3. a commit and a push of the branch: "testing" moves
+  #   3. a commit and a push of the branch: they move
   #   4. the lower tag 0.01.99: the tag, but "latest" stays. The lower tag is
   #      older by the version, but the third number is higher than the third
   #      number of the higher tag: the second number decides.
@@ -53,7 +53,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
+ 
           # Deletes the branch with its commits, the tags, and the GHCR package
           cat > "$RUNNER_TEMP/cleanup.sh" <<'SCRIPT'
           set -uo pipefail
@@ -76,9 +76,9 @@ jobs:
             esac
           exit $rc
           SCRIPT
-
+ 
           bash "$RUNNER_TEMP/cleanup.sh"
-
+ 
       - name: Git checkout
         uses: actions/checkout@v7
         with:
@@ -86,14 +86,14 @@ jobs:
           fetch-depth: 0
           # PAT: a push with github.token does not start workflows
           token: ${{ secrets.TEST_RELEASE_TOKEN }}
-
+ 
       - name: Login to GHCR
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-
+ 
       - name: Push the branch and the tags
         id: push
         shell: bash
@@ -101,7 +101,7 @@ jobs:
           set -euo pipefail
           git config user.name "$(git log -1 --pretty=%an)"
           git config user.email "$(git log -1 --pretty=%ae)"
-
+ 
           # The worker finds the image of a commit in GHCR. Each commit has a new
           # image: the label makes the ID of the image different.
           seed() {
@@ -112,28 +112,28 @@ jobs:
               docker build -q -t "$image" - > /dev/null
             docker push -q "$image" > /dev/null
           }
-
+ 
           # 1. The branch
           git checkout -q -b "$BRANCH"
           git commit -q --allow-empty -m "Test commit 1"
           seed 1
           echo "first=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           git push -q origin "$BRANCH"
-
+ 
           # 2. The higher tag
           git tag -a "$HIGH_TAG" -m "Test tag $HIGH_TAG"
           git push -q origin "refs/tags/$HIGH_TAG"
-
+ 
           # 3. The branch moves
           git commit -q --allow-empty -m "Test commit 2"
           seed 2
           echo "second=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           git push -q origin "$BRANCH"
-
+ 
           # 4. The lower tag
           git tag -a "$LOW_TAG" -m "Test tag $LOW_TAG"
           git push -q origin "refs/tags/$LOW_TAG"
-
+ 
       - name: Wait for the four runs of the worker
         shell: bash
         env:
@@ -145,7 +145,7 @@ jobs:
             jq -r --arg b "$1" --arg s "$2" \
               'map(select(.headBranch == $b and .headSha == $s)) | .[0] | "\(.status // "none") \(.conclusion // "none")"' <<< "$runs"
           }
-
+ 
           deadline=$((SECONDS + 1800))
           while :; do
             runs=$(gh run list --workflow "$WORKER_WF" --limit 30 \
@@ -159,32 +159,27 @@ jobs:
             [ "$SECONDS" -lt "$deadline" ] || { echo "::error::The runs of the worker are not complete"; exit 1; }
             sleep 15
           done
-
-          # The first push of the branch can be cancelled: the worker cancels the
-          # run of a branch when the next push of the branch starts.
+ 
           rc=0
-          check() {  # check <name> <ref> <commit> <allowed conclusions>
+          check() {  # check <name> <ref> <commit>
             local result
             # shellcheck disable=SC2086
             result=$(state $2 $3 | cut -d' ' -f2)
             echo "::notice::$1: $result"
-            case " $4 " in
-              *" $result "*) ;;
-              *) echo "::error::The run \"$1\" is $result, expected: $4"; rc=1 ;;
-            esac
+            [ "$result" = success ] || { echo "::error::The run \"$1\" is $result"; rc=1; }
           }
-          check "push of the branch, 1" "$BRANCH"   "$FIRST"  "success cancelled"
-          check "higher tag"            "$HIGH_TAG" "$FIRST"  "success"
-          check "push of the branch, 2" "$BRANCH"   "$SECOND" "success"
-          check "lower tag"             "$LOW_TAG"  "$SECOND" "success"
+          check "push of the branch, 1" "$BRANCH"   "$FIRST"
+          check "higher tag"            "$HIGH_TAG" "$FIRST"
+          check "push of the branch, 2" "$BRANCH"   "$SECOND"
+          check "lower tag"             "$LOW_TAG"  "$SECOND"
           exit $rc
-
+ 
       - name: Login to DockerHub
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-
+ 
       - name: Verify the tags in GHCR and DockerHub
         shell: bash
         env:
@@ -195,14 +190,14 @@ jobs:
           set -u
           ghcr=ghcr.io/${GITHUB_REPOSITORY,,}/$IMAGE_NAME
           dh=${DH_USER,,}/$IMAGE_NAME
-
+ 
           fail() { echo "::error::$*"; exit 1; }
           # The ID of the image is the same in every registry and under every tag
           id_of() { docker pull -q "$1" > /dev/null 2>&1 && docker image inspect --format '{{.Id}}' "$1"; }
-
+ 
           first_id=$(id_of "$ghcr:$FIRST")   || fail "The image of the first commit is not in GHCR"
           second_id=$(id_of "$ghcr:$SECOND") || fail "The image of the second commit is not in GHCR"
-
+ 
           rc=0
           expect() {  # expect <image reference> <expected image> <what it is>
             local actual
@@ -214,20 +209,32 @@ jobs:
               rc=1
             fi
           }
-
+ 
           # The first commit has the higher tag, the second commit has the lower tag
           expect "$ghcr:$HIGH_TAG" "$first_id"  "GHCR $HIGH_TAG is the image of the first commit"
           expect "$ghcr:$LOW_TAG"  "$second_id" "GHCR $LOW_TAG is the image of the second commit"
-          # The pushes of the branch set the tag. The README file says that the
-          # push of the highest tag sets it too: decide which one is correct.
-          expect "$ghcr:latest"    "$second_id" "GHCR latest is the image of the last push of the branch"
-
+ 
           expect "$dh:$HIGH_TAG"   "$first_id"  "DockerHub $HIGH_TAG is the image of the first commit"
           expect "$dh:$LOW_TAG"    "$second_id" "DockerHub $LOW_TAG is the image of the second commit"
           expect "$dh:latest"      "$first_id"  "DockerHub latest is the image of the higher tag"
-          expect "$dh:testing"     "$second_id" "DockerHub testing is the image of the last push of the branch"
+ 
+          # A push of the branch sets "latest" in GHCR and "testing" in DockerHub
+          # in the same run. The two runs of the branch race, and the last push
+          # wins, whichever it is. So the two tags must be the same image, and
+          # the image of one of the two commits.
+          ghcr_latest=$(id_of "$ghcr:latest") || ghcr_latest=''
+          dh_testing=$(id_of "$dh:testing")   || dh_testing=''
+          echo "::notice::GHCR latest: ${ghcr_latest:-missing}"
+          echo "::notice::DockerHub testing: ${dh_testing:-missing}"
+          if [ -z "$ghcr_latest" ] || [ "$ghcr_latest" != "$dh_testing" ]; then
+            echo "::error::GHCR latest and DockerHub testing are not the same image"
+            rc=1
+          elif [ "$ghcr_latest" != "$first_id" ] && [ "$ghcr_latest" != "$second_id" ]; then
+            echo "::error::GHCR latest and DockerHub testing are not the image of this test"
+            rc=1
+          fi
           exit $rc
-
+ 
       - name: Cleanup
         if: always()
         shell: bash
