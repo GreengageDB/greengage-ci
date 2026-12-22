@@ -5,15 +5,23 @@
 #   scripts/show-deps <workflow|action>...
 #   scripts/show-deps --paths <workflow|action>...
 #   scripts/show-deps --used-by <workflow|action>...
+#   scripts/show-deps --used-by --fix <workflow|action>...
 #
 # Modes (use one):
-#   (default)   forward walk: files that the target uses, transitively.
-#               Use it to build the `paths:` filter of a test workflow.
-#   --paths     same as the default, print entries in the `paths:` format.
-#               Action entries are printed as `<dir>/**`.
-#   --used-by   reverse walk: files that use the target, transitively.
-#               Use it to check which test workflows must re-run when the
-#               target changes.
+#   (default)     forward walk: files that the target uses, transitively.
+#                 Use it to build the `paths:` filter of a test workflow.
+#   --paths       same as the default, print entries in the `paths:` format.
+#                 Action entries are printed as `<dir>/**`.
+#   --used-by     reverse walk: files that use the target, transitively.
+#                 Also prints the `check-*` workflows from the result.
+#   --used-by --fix
+#                 reverse walk and modify the `paths:` filter of each
+#                 `check-*` workflow that uses the target, transitively.
+#                 A path is added only if no existing entry covers it. Each
+#                 change prints as `<workflow>: add <pattern>`. The output
+#                 is the body of the commit message.
+#
+# `--fix` requires `--used-by`. Use one combination at a time.
 #
 # Name forms for the input and for local references:
 #   .github/actions/apt/mirrors         full path from the repository root
@@ -38,27 +46,34 @@ REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 cd "$REPO_ROOT"
 
 MODE=list
-case "${1:-}" in
-  --paths)   MODE=paths;   shift ;;
-  --used-by) MODE=used_by; shift ;;
-esac
+FIX=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --paths)   MODE=paths;   shift ;;
+    --used-by) MODE=used_by; shift ;;
+    --fix)     FIX=1;        shift ;;
+    --)        shift; break ;;
+    --*)       echo "ERROR: unknown option '$1'" >&2; exit 1 ;;
+    *)         break ;;
+  esac
+done
 
-if [[ "${1:-}" == --* ]]; then
-  echo "ERROR: use one mode at a time" >&2
+if [[ $# -lt 1 ]]; then
+  echo "Usage: $0 [--paths|--used-by [--fix]] <workflow|action>..." >&2
   exit 1
 fi
 
-if [[ $# -lt 1 ]]; then
-  echo "Usage: $0 [--paths|--used-by] <workflow|action>..." >&2
+if [[ $FIX -eq 1 && "$MODE" != used_by ]]; then
+  echo "ERROR: --fix requires --used-by" >&2
   exit 1
 fi
 
 declare -A VISITED=() EXTERNAL=() DYNAMIC=()
 RC=0
 
-# A single file for the reverse graph. This variable is global, not local.
-# With `local`, the variable goes out of scope when the function returns,
-# and the EXIT trap fails with "unbound variable" under `set -u`.
+# A single file for the reverse graph. Global, not local: with `local`,
+# the EXIT trap fails under `set -u` because the variable goes out of
+# scope when the function returns.
 GRAPH_FILE=''
 cleanup_graph() {
   if [[ -n "$GRAPH_FILE" && -f "$GRAPH_FILE" ]]; then
@@ -134,9 +149,8 @@ walk_forward() {
   done < <(extract_uses "$file")
 }
 
-walk_reverse() {
+build_reverse_graph() {
   GRAPH_FILE=$(mktemp)
-
   local yml ref target canon
   # `git ls-files '*.yml'` matches only top-level files: `*` does not match
   # `/` in git pathspecs. List all files and filter with grep instead.
@@ -149,22 +163,13 @@ walk_reverse() {
       printf '%s\t%s\n' "$yml" "$canon" >> "$GRAPH_FILE"
     done < <(extract_uses "$yml")
   done < <(git ls-files | grep -E '^((\.github/)|(examples/)).*\.ya?ml$' || true)
+}
 
-  local root
-  if ! root=$(canonicalize "$1"); then
-    echo "ERROR: cannot find '$1'" >&2
-    RC=1
-    return 0
-  fi
-
-  if [[ ! -s "$GRAPH_FILE" ]]; then
-    echo "WARN: no local references found in the repository" >&2
-  fi
-
+reverse_users_of() {
+  local root="$1"
   local -A seen=()
   local -a queue=("$root")
   seen[$root]=1
-
   local cur user
   while (( ${#queue[@]} > 0 )); do
     cur="${queue[0]}"
@@ -177,27 +182,123 @@ walk_reverse() {
       fi
     done < <(awk -F'\t' -v t="$cur" '$2 == t {print $1}' "$GRAPH_FILE" | sort -u)
   done
+  printf '%s\n' "${!seen[@]}" | sort
+}
 
-  mapfile -t sorted < <(printf '%s\n' "${!seen[@]}" | sort)
+# Path to add to a `paths:` filter for a canonical target file.
+# An action file becomes `<dir>/**`, any other file stays as is.
+paths_pattern_for() {
+  local file="$1"
+  case "$file" in
+    .github/actions/*/action.yml|.github/actions/*/action.yaml)
+      printf '%s\n' "$(dirname "$file")/**"
+      ;;
+    *)
+      printf '%s\n' "$file"
+      ;;
+  esac
+}
+
+# Return 0 when the pattern covers the target file.
+# Positive patterns only: `!pattern` exclusions are ignored.
+pattern_covers() {
+  local pattern="$1" target="$2"
+  [[ "$pattern" == '!'* ]] && return 1
+  if [[ "$pattern" == */** ]]; then
+    local prefix="${pattern%/**}"
+    [[ "$target" == "$prefix/"* ]] && return 0
+  fi
+  [[ "$pattern" == "$target" ]] && return 0
+  return 1
+}
+
+target_is_covered() {
+  local workflow="$1" target="$2"
+  local pattern
+  while IFS= read -r pattern; do
+    [[ -z "$pattern" || "$pattern" == "null" ]] && continue
+    if pattern_covers "$pattern" "$target"; then
+      return 0
+    fi
+  done < <(yq -r '.["on"].pull_request.paths[]? // ""' "$workflow" 2>/dev/null || true)
+  return 1
+}
+
+walk_reverse() {
+  local root
+  if ! root=$(canonicalize "$1"); then
+    echo "ERROR: cannot find '$1'" >&2
+    RC=1
+    return 0
+  fi
+
+  local -a users=()
+  mapfile -t users < <(reverse_users_of "$root")
 
   echo "Transitive users:"
-  for f in "${sorted[@]}"; do
+  for f in "${users[@]}"; do
     echo "  $f"
   done
 
   echo
   echo "Test workflows (check-*) that need $root in their paths: filter:"
-  for f in "${sorted[@]}"; do
+  for f in "${users[@]}"; do
     case "$f" in
       .github/workflows/check-*) echo "  $f" ;;
     esac
   done
 }
 
-if [[ "$MODE" == used_by ]]; then
+fix_targets() {
+  build_reverse_graph
+
+  if [[ ! -s "$GRAPH_FILE" ]]; then
+    echo "WARN: no local references found in the repository" >&2
+  fi
+
+  local entry root target_path wf kind
   for entry in "$@"; do
-    walk_reverse "$entry"
+    if ! root=$(canonicalize "$entry"); then
+      echo "ERROR: cannot find '$entry'" >&2
+      RC=1
+      continue
+    fi
+    target_path=$(paths_pattern_for "$root")
+
+    while IFS= read -r wf; do
+      [[ -z "$wf" ]] && continue
+      case "$wf" in
+        .github/workflows/check-*) ;;
+        *) continue ;;
+      esac
+      # Skip workflows that do not trigger on pull_request
+      if ! yq -e '.["on"].pull_request' "$wf" >/dev/null 2>&1; then
+        continue
+      fi
+      # If pull_request has no paths array, leave it alone
+      kind=$(yq -r '.["on"].pull_request.paths | tag' "$wf" 2>/dev/null || echo "missing")
+      if [[ "$kind" != "!!seq" ]]; then
+        echo "WARN: $wf triggers on all pull_request; add paths by hand" >&2
+        continue
+      fi
+      if target_is_covered "$wf" "$root"; then
+        continue
+      fi
+      yq -i --arg p "$target_path" '.["on"].pull_request.paths += [$p]' "$wf"
+      echo "$wf: add $target_path"
+    done < <(reverse_users_of "$root")
   done
+}
+
+if [[ "$MODE" == used_by ]]; then
+  if [[ $FIX -eq 1 ]]; then
+    fix_targets "$@"
+  else
+    build_reverse_graph
+    for entry in "$@"; do
+      walk_reverse "$entry"
+    done
+  fi
   exit "$RC"
 fi
 
