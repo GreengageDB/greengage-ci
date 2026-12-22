@@ -185,20 +185,6 @@ reverse_users_of() {
   printf '%s\n' "${!seen[@]}" | sort
 }
 
-# Path to add to a `paths:` filter for a canonical target file.
-# An action file becomes `<dir>/**`, any other file stays as is.
-paths_pattern_for() {
-  local file="$1"
-  case "$file" in
-    .github/actions/*/action.yml|.github/actions/*/action.yaml)
-      printf '%s\n' "$(dirname "$file")/**"
-      ;;
-    *)
-      printf '%s\n' "$file"
-      ;;
-  esac
-}
-
 # Return 0 when the pattern covers the target file.
 # Positive patterns only: `!pattern` exclusions are ignored.
 pattern_covers() {
@@ -263,7 +249,7 @@ fix_targets() {
       RC=1
       continue
     fi
-    target_path=$(paths_pattern_for "$root")
+    target_path="$root"
 
     while IFS= read -r wf; do
       [[ -z "$wf" ]] && continue
@@ -285,7 +271,7 @@ fix_targets() {
         continue
       fi
       P="$target_path" yq -i '.["on"].pull_request.paths += [strenv(P)]' "$wf"
-      echo "$wf: add $target_path"
+      echo "- ${wf#.github/workflows/}: add $target_path"
     done < <(reverse_users_of "$root")
   done
 }
