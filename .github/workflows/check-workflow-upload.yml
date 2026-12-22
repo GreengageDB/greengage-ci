@@ -15,169 +15,57 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The tags of the scenarios and the newer tag of the second scenario
-  ALL_TAGS: 0.01.10 0.01.20 0.01.21
-  TAG_WF: check-workflow-upload-tag.yml
-  # One image, as in the real registry: "testing", "latest", and the tags of
-  # the versions are in the same repository. 
-  # The suffix of the OS version is the name of the test, so the packages of
-  # the tests are different.
+  # The worker workflow starts on the pushes of this branch and these tags
+  BRANCH: ci-test-upload
+  HIGH_TAG: 0.02.01
+  LOW_TAG: 0.01.99
+  WORKER_WF: check-workflow-upload-worker.yml
+  # The name that the worker gives to the image: ggdb<version>_<os><os version>
   IMAGE_NAME: ggdb0_dummyos_upload
   GH_REPO: ${{ github.repository }}
   GH_TOKEN: ${{ github.token }}
-  SHA: ${{ github.event.pull_request.head.sha }}
 
 jobs:
   # The upload workflow needs only the image in GHCR. The build workflow has its
-  # own test, so the tests put a new image to GHCR instead of the build.
-  # The scenarios use the same image, so they run one after another.
-
-  # Scenario 1: a pull request. The ref is not a tag, so the workflow pushes
-  # "latest" to GHCR and "testing" to DockerHub.
-  seed-branch:
-    name: Put the image to GHCR (branch)
-    # A pull request from a fork cannot write packages to GHCR
+  # own test, so this test puts a new image to GHCR for each commit.
+  #
+  # The test does what a developer does, in this order, and then examines the
+  # result. The runs of the worker are started by the pushes, so they run
+  # together:
+  #   1. a commit and a push of the branch: "testing"
+  #   2. the higher tag 0.02.01 on the branch: the tag and "latest"
+  #   3. a commit and a push of the branch: "testing" moves
+  #   4. the lower tag 0.01.99: the tag, but "latest" stays. The lower tag is
+  #      older by the version, but the third number is higher than the third
+  #      number of the higher tag: the second number decides.
+  scenario:
+    name: Push a branch and two tags
+    # A pull request from a fork has no secrets and cannot write packages
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      packages: write
-    steps:
-      - name: Login to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-
-      - name: Build and push the test image
-        shell: bash
-        env:
-          PACKAGE: ${{ env.IMAGE_NAME }}
-          IMAGE_SHA: ${{ github.sha }}
-          SCENARIO: branch
-        run: |
-          set -euo pipefail
-          image=ghcr.io/${GITHUB_REPOSITORY,,}/$PACKAGE:$IMAGE_SHA
-          # A new image for every run: the label makes the ID of the image different
-          printf 'FROM alpine:3\nLABEL org.opencontainers.image.source=https://github.com/%s\nLABEL test-run=%s\n' \
-            "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$SCENARIO" |
-            docker build -q -t "$image" - > /dev/null
-          docker push -q "$image" > /dev/null
-  upload-branch:
-    name: Upload (branch)
-    needs: seed-branch
-    permissions:
-      contents: read
-      packages: write
-    uses: $/.github/workflows/greengage-reusable-upload.yml
-    with:
-      version: 0
-      target_os: dummyos
-      target_os_version: '_upload'
-    secrets:
-      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
-      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-
-  verify-branch:
-    name: Verify branch tags
-    needs: upload-branch
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions: {}
-    env:
-      IMAGE_REPO: ghcr.io/${{ github.repository }}
-      DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
-    steps:
-      - name: Login to DockerHub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Verify the tags of the image
-        shell: bash
-        run: |
-          set -u
-          ghcr=${IMAGE_REPO,,}/$IMAGE_NAME
-          dh=${DH_USER,,}/$IMAGE_NAME
-
-          fail() { echo "::error::$*"; exit 1; }
-          id_of() { docker pull -q "$1" > /dev/null 2>&1 && docker image inspect --format '{{.Id}}' "$1"; }
-
-          built=$(id_of "$ghcr:$GITHUB_SHA") || fail "The test image is not in GHCR"
-          [ "$(id_of "$ghcr:latest")" = "$built" ] || fail "GHCR: latest is missing or wrong"
-          [ "$(id_of "$dh:testing")" = "$built" ]  || fail "DockerHub: testing is missing or wrong"
-          echo "::notice::The tags are correct."
-
-  # The GHCR tags of the branch scenario must not stay for the tag scenarios
-  cleanup-branch:
-    name: Delete the GHCR package (branch)
-    needs: verify-branch
-    # The token of a fork PR cannot delete packages
-    if: always() && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      packages: write
-    steps:
-      - name: Delete the test package
-        shell: bash
-        run: |
-          set -u
-          out=$(gh api -X DELETE \
-            "/orgs/${GH_REPO%%/*}/packages/container/${GH_REPO#*/}%2F$IMAGE_NAME" 2>&1) ||
-            case $out in
-              *"Not Found"*) ;;
-              *) echo "::warning::Cannot delete the package $IMAGE_NAME: $out" ;;
-            esac
-
-  # Scenario 2 and 3: a tag. Only the push event of a tag gives the ref of a tag,
-  # and a token that is not github.token starts the helper workflow. Each
-  # scenario has its own tag, so the runs of the helper have different names.
-  tag:
-    name: Tag (${{ matrix.name }})
-    needs: cleanup-branch
-    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: write
       actions: write
       packages: write
-    env:
-      TAG: ${{ matrix.tag }}
-      NEWER_TAG: ${{ matrix.newer_tag }}
-    strategy:
-      fail-fast: false
-      # The scenarios use tags of the same commit: "git tag --merged" lists all
-      max-parallel: 1
-      matrix:
-        include:
-          - name: latest tag
-            tag: 0.01.10
-            newer_tag: ''
-          - name: not the latest tag
-            tag: 0.01.20
-            newer_tag: 0.01.21
     steps:
-      - name: Prepare helpers and remove leftovers
+      - name: Prepare the cleanup script and remove leftovers
         shell: bash
         run: |
           set -euo pipefail
 
+          # Deletes the branch with its commits, the tags, and the GHCR package
           cat > "$RUNNER_TEMP/cleanup.sh" <<'SCRIPT'
           set -uo pipefail
           rc=0
           # fails harmlessly while the workflow has never run
-          for id in $(gh run list --workflow "$TAG_WF" --limit 20 --json databaseId,status \
+          for id in $(gh run list --workflow "$WORKER_WF" --limit 30 --json databaseId,status \
               --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
             gh run cancel "$id" || true
           done
-          for t in $ALL_TAGS; do
-            if gh api "repos/$GH_REPO/git/ref/tags/$t" > /dev/null 2>&1; then
-              gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$t" || rc=1
+          for ref in "tags/$HIGH_TAG" "tags/$LOW_TAG" "heads/$BRANCH"; do
+            if gh api "repos/$GH_REPO/git/ref/$ref" > /dev/null 2>&1; then
+              gh api -X DELETE "repos/$GH_REPO/git/refs/$ref" || rc=1
             fi
           done
           out=$(gh api -X DELETE \
@@ -189,22 +77,15 @@ jobs:
           exit $rc
           SCRIPT
 
-          cat > "$RUNNER_TEMP/find-run.sh" <<'SCRIPT'
-          # usage: find-run.sh <min id, exclusive>
-          set -euo pipefail
-          for _ in $(seq 60); do
-            runs=$(gh run list --workflow "$TAG_WF" --branch "$TAG" --limit 20 \
-              --json databaseId,headSha 2>/dev/null) || runs='[]'
-            id=$(jq -r --arg sha "$SHA" --argjson min "$1" \
-              'map(select(.headSha == $sha and .databaseId > $min)) | .[0].databaseId // empty' <<< "$runs")
-            if [ -n "$id" ]; then echo "$id"; exit 0; fi
-            sleep 5
-          done
-          echo "ERROR: no new run of $TAG_WF for $TAG" >&2
-          exit 1
-          SCRIPT
-
           bash "$RUNNER_TEMP/cleanup.sh"
+
+      - name: Git checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          # PAT: a push with github.token does not start workflows
+          token: ${{ secrets.TEST_RELEASE_TOKEN }}
 
       - name: Login to GHCR
         uses: docker/login-action@v4
@@ -213,53 +94,139 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      # The image must be in GHCR before the tag is pushed
-      - name: Build and push the test image
+      - name: Push the branch and the tags
+        id: push
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "$(git log -1 --pretty=%an)"
+          git config user.email "$(git log -1 --pretty=%ae)"
+
+          # The worker finds the image of a commit in GHCR. Each commit has a new
+          # image: the label makes the ID of the image different.
+          seed() {
+            local image
+            image=ghcr.io/${GITHUB_REPOSITORY,,}/$IMAGE_NAME:$(git rev-parse HEAD)
+            printf 'FROM alpine:3\nLABEL org.opencontainers.image.source=https://github.com/%s\nLABEL test-run=%s\n' \
+              "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$1" |
+              docker build -q -t "$image" - > /dev/null
+            docker push -q "$image" > /dev/null
+          }
+
+          # 1. The branch
+          git checkout -q -b "$BRANCH"
+          git commit -q --allow-empty -m "Test commit 1"
+          seed 1
+          echo "first=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git push -q origin "$BRANCH"
+
+          # 2. The higher tag
+          git tag -a "$HIGH_TAG" -m "Test tag $HIGH_TAG"
+          git push -q origin "refs/tags/$HIGH_TAG"
+
+          # 3. The branch moves
+          git commit -q --allow-empty -m "Test commit 2"
+          seed 2
+          echo "second=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git push -q origin "$BRANCH"
+
+          # 4. The lower tag
+          git tag -a "$LOW_TAG" -m "Test tag $LOW_TAG"
+          git push -q origin "refs/tags/$LOW_TAG"
+
+      - name: Wait for the four runs of the worker
         shell: bash
         env:
-          PACKAGE: ${{ env.IMAGE_NAME }}
-          IMAGE_SHA: ${{ github.event.pull_request.head.sha }}
-          SCENARIO: ${{ matrix.tag }}
+          FIRST: ${{ steps.push.outputs.first }}
+          SECOND: ${{ steps.push.outputs.second }}
         run: |
           set -euo pipefail
-          image=ghcr.io/${GITHUB_REPOSITORY,,}/$PACKAGE:$IMAGE_SHA
-          # A new image for every run: the label makes the ID of the image different
-          printf 'FROM alpine:3\nLABEL org.opencontainers.image.source=https://github.com/%s\nLABEL test-run=%s\n' \
-            "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$SCENARIO" |
-            docker build -q -t "$image" - > /dev/null
-          docker push -q "$image" > /dev/null
-      - name: Push the test tags
-        id: tags
+          state() {  # state <ref> <commit>: "<status> <conclusion>" of the run
+            jq -r --arg b "$1" --arg s "$2" \
+              'map(select(.headBranch == $b and .headSha == $s)) | .[0] | "\(.status // "none") \(.conclusion // "none")"' <<< "$runs"
+          }
+
+          deadline=$((SECONDS + 1800))
+          while :; do
+            runs=$(gh run list --workflow "$WORKER_WF" --limit 30 \
+              --json headBranch,headSha,status,conclusion)
+            pending=0
+            for run in "$BRANCH $FIRST" "$HIGH_TAG $FIRST" "$BRANCH $SECOND" "$LOW_TAG $SECOND"; do
+              # shellcheck disable=SC2086
+              [ "$(state $run | cut -d' ' -f1)" = completed ] || pending=1
+            done
+            [ "$pending" = 0 ] && break
+            [ "$SECONDS" -lt "$deadline" ] || { echo "::error::The runs of the worker are not complete"; exit 1; }
+            sleep 15
+          done
+
+          # The first push of the branch can be cancelled: the worker cancels the
+          # run of a branch when the next push of the branch starts.
+          rc=0
+          check() {  # check <name> <ref> <commit> <allowed conclusions>
+            local result
+            # shellcheck disable=SC2086
+            result=$(state $2 $3 | cut -d' ' -f2)
+            echo "::notice::$1: $result"
+            case " $4 " in
+              *" $result "*) ;;
+              *) echo "::error::The run \"$1\" is $result, expected: $4"; rc=1 ;;
+            esac
+          }
+          check "push of the branch, 1" "$BRANCH"   "$FIRST"  "success cancelled"
+          check "higher tag"            "$HIGH_TAG" "$FIRST"  "success"
+          check "push of the branch, 2" "$BRANCH"   "$SECOND" "success"
+          check "lower tag"             "$LOW_TAG"  "$SECOND" "success"
+          exit $rc
+
+      - name: Login to DockerHub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Verify the tags in GHCR and DockerHub
         shell: bash
         env:
-          # PAT: a tag that github.token pushes does not start workflows
-          PAT: ${{ secrets.TEST_RELEASE_TOKEN }}
+          DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          FIRST: ${{ steps.push.outputs.first }}
+          SECOND: ${{ steps.push.outputs.second }}
         run: |
-          set -euo pipefail
-          [ -n "$PAT" ] || { echo "::error::The secret TEST_RELEASE_TOKEN is empty"; exit 1; }
+          set -u
+          ghcr=ghcr.io/${GITHUB_REPOSITORY,,}/$IMAGE_NAME
+          dh=${DH_USER,,}/$IMAGE_NAME
 
-          last=$(gh api "repos/$GH_REPO/actions/runs?per_page=1" --jq '.workflow_runs[0].id // 0')
-          echo "last=$last" >> "$GITHUB_OUTPUT"
+          fail() { echo "::error::$*"; exit 1; }
+          # The ID of the image is the same in every registry and under every tag
+          id_of() { docker pull -q "$1" > /dev/null 2>&1 && docker image inspect --format '{{.Id}}' "$1"; }
 
-          # The newer tag is on the same commit, so "git tag --merged" lists it
-          if [ -n "$NEWER_TAG" ]; then
-            GH_TOKEN=$PAT gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$NEWER_TAG" -f sha="$SHA"
-          fi
-          GH_TOKEN=$PAT gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA"
+          first_id=$(id_of "$ghcr:$FIRST")   || fail "The image of the first commit is not in GHCR"
+          second_id=$(id_of "$ghcr:$SECOND") || fail "The image of the second commit is not in GHCR"
 
-      - name: Wait for the run of the helper workflow
-        shell: bash
-        run: |
-          set -euo pipefail
-          id=$(bash "$RUNNER_TEMP/find-run.sh" "${{ steps.tags.outputs.last }}")
-          echo "Run: https://github.com/$GH_REPO/actions/runs/$id"
-          if ! gh run watch "$id" --exit-status --interval 15; then
-            echo "::group::Failed steps of the helper run"
-            gh run view "$id" --log-failed | tail -n 60
-            echo "::endgroup::"
-            echo "::error::The helper run failed: https://github.com/$GH_REPO/actions/runs/$id"
-            exit 1
-          fi
+          rc=0
+          expect() {  # expect <image reference> <expected image> <what it is>
+            local actual
+            actual=$(id_of "$1") || actual=''
+            if [ "$actual" = "$2" ]; then
+              echo "::notice::$3: correct"
+            else
+              echo "::error::$3 is ${actual:-missing}"
+              rc=1
+            fi
+          }
+
+          # The first commit has the higher tag, the second commit has the lower tag
+          expect "$ghcr:$HIGH_TAG" "$first_id"  "GHCR $HIGH_TAG is the image of the first commit"
+          expect "$ghcr:$LOW_TAG"  "$second_id" "GHCR $LOW_TAG is the image of the second commit"
+          # The pushes of the branch set the tag. The README file says that the
+          # push of the highest tag sets it too: decide which one is correct.
+          expect "$ghcr:latest"    "$second_id" "GHCR latest is the image of the last push of the branch"
+
+          expect "$dh:$HIGH_TAG"   "$first_id"  "DockerHub $HIGH_TAG is the image of the first commit"
+          expect "$dh:$LOW_TAG"    "$second_id" "DockerHub $LOW_TAG is the image of the second commit"
+          expect "$dh:latest"      "$first_id"  "DockerHub latest is the image of the higher tag"
+          expect "$dh:testing"     "$second_id" "DockerHub testing is the image of the last push of the branch"
+          exit $rc
 
       - name: Cleanup
         if: always()
