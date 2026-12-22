@@ -29,21 +29,7 @@ runs:
   using: composite
   steps:
     - name: Download deb artifact
-      id: dl
-      continue-on-error: true
-      uses: actions/download-artifact@v8
-      with:
-        name: ${{ inputs.artifact_name }}
-        path: deb-packages
-
-    - name: Wait before retry
-      if: steps.dl.outcome == 'failure'
-      shell: bash
-      run: sleep 10
-
-    - name: Download deb artifact (retry)
-      if: steps.dl.outcome == 'failure'
-      uses: actions/download-artifact@v8
+      uses: greengagedb/greengage-ci/.github/actions/download-artifact-retry@v65
       with:
         name: ${{ inputs.artifact_name }}
         path: deb-packages
