@@ -26,6 +26,7 @@ To integrate this workflow into your pipeline:
 | `target_os`         | Target operating system (e.g., `ubuntu`, `rockylinux`) | Yes      | String  | -               |
 | `target_os_version` | Target OS version (e.g., ``, `24.04`)                  | No       | String  | `''`            |
 | `skip_unittests`    | Skip unit tests during build (set to `1` to skip)      | No       | String  | `''`            |
+| `job_timeout`       | Job timeout in minutes (1–360)                         | No       | Number  | `40`            |
 | `dockerfile_prefix` | Dockerfile path without the `.<target_os>` suffix      | No       | String  | `ci/Dockerfile` |
 
 ### Secrets
