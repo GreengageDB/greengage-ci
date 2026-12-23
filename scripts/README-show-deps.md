@@ -6,6 +6,7 @@ reusable workflow.
 ```bash
 scripts/show-deps <workflow|action>...
 scripts/show-deps --paths <workflow|action>...
+scripts/show-deps --files <workflow|action>...
 scripts/show-deps --used-by <workflow|action>...
 scripts/show-deps --used-by --fix <workflow|action>...
 ```
@@ -21,6 +22,8 @@ Modes (use one):
   transitively. Use them to build the `paths:` filter of a test workflow.
   `--paths` prints entries in the `paths:` format: an action directory
   becomes `<dir>/**`.
+- `--files` is the same walk as the default mode. It prints only file paths,
+  one per line. No headers, no external or dynamic references.
 - `--used-by` walks reverse: files that use the target, transitively. It
   also prints the `check-*` workflows from the result. These are the
   `paths:` filters that must include the target: a change to the target
