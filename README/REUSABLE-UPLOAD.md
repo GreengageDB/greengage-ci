@@ -87,7 +87,7 @@ To integrate this workflow into your pipeline:
 | `version`           | Greengage version (e.g., `6` or `7`)              | Yes      | String  | -       |
 | `target_os`         | Target operating system (e.g., `ubuntu`)          | Yes      | String  | -       |
 | `target_os_version` | Target OS version (e.g., ``, `24.04`)             | No       | String  | `''`    |
-| `skip_unittests`    | Skip unit tests during build (set to `1` to skip) | No       | String  | `''`    |
+| `job_timeout`       | Job timeout in minutes (1–360)                    | No       | Number  | `5`     |
 
 ### Secrets
 

@@ -97,4 +97,4 @@ deb [signed-by=/etc/apt/keyrings/greengagedb.gpg] <greengage_repo_url>/repositor
 
 ## Tests
 
-The action does not have its own test workflow. The mirrors action has a workflow at `.github/workflows/check-action-apt-mirrors.yml`.
+The workflow `.github/workflows/check-action-apt-install.yml` installs the Greengage packages with the action and examines the result.

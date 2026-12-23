@@ -5,8 +5,10 @@ on:
   pull_request:
     branches: ['**']
     paths:
-      - .github/workflows/greengage-reusable-upload.yml
+      - .github/actions/apt/install/action.yml
+      - .github/actions/apt/mirrors/action.yml
       - .github/workflows/check-workflow-upload*.yml
+      - .github/workflows/greengage-reusable-upload.yml
  
 permissions: {}
  
