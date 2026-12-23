@@ -68,6 +68,15 @@ if [[ $FIX -eq 1 && "$MODE" != used_by ]]; then
   exit 1
 fi
 
+# --fix writes the files with yq: it needs yq v4 of Mike Farah, not the Python yq
+if [[ $FIX -eq 1 ]]; then
+  yq_version=$(yq --version 2>/dev/null || true)
+  if [[ ! "$yq_version" =~ mikefarah/yq.*\ v?4\. ]]; then
+    echo "ERROR: --fix requires yq v4 (https://github.com/mikefarah/yq)" >&2
+    exit 1
+  fi
+fi
+
 declare -A VISITED=() EXTERNAL=() DYNAMIC=()
 RC=0
 
@@ -83,7 +92,8 @@ cleanup_graph() {
 trap cleanup_graph EXIT
 
 canonicalize() {
-  local p="$1" c
+  local p="${1#./}" c
+  p="${p%/}"
   local -a candidates=(
     "$p"
     "$p/action.yml"
@@ -188,14 +198,15 @@ reverse_users_of() {
 # Return 0 when the pattern covers the target file.
 # Positive patterns only: `!pattern` exclusions are ignored.
 pattern_covers() {
-  local pattern="$1" target="$2"
+  local pattern="$1" target="$2" regex
   [[ "$pattern" == '!'* ]] && return 1
-  if [[ "$pattern" == */** ]]; then
-    local prefix="${pattern%/**}"
-    [[ "$target" == "$prefix/"* ]] && return 0
-  fi
-  [[ "$pattern" == "$target" ]] && return 0
-  return 1
+  # As GitHub reads it: "**" is any characters, "*" is any characters but "/",
+  # "?" is one character but "/"
+  regex=$(sed -E \
+    -e 's/[][\.^$+(){}|]/\\&/g' \
+    -e 's/\*\*/\x01/g' -e 's/\*/[^\/]*/g' -e 's/\x01/.*/g' \
+    -e 's/\?/[^\/]/g' <<< "$pattern")
+  [[ "$target" =~ ^${regex}$ ]]
 }
 
 target_is_covered() {
@@ -258,7 +269,7 @@ fix_targets() {
         *) continue ;;
       esac
       # Skip workflows that do not trigger on pull_request
-      if ! yq -e '.["on"].pull_request' "$wf" >/dev/null 2>&1; then
+      if ! yq -e '.["on"] | has("pull_request")' "$wf" >/dev/null 2>&1; then
         continue
       fi
       # If pull_request has no paths array, leave it alone
@@ -316,17 +327,17 @@ fi
 if (( ${#EXTERNAL[@]} > 0 )); then
   echo
   echo "External references (not tracked):"
-  for ref in $(printf '%s\n' "${!EXTERNAL[@]}" | sort); do
+  while IFS= read -r ref; do
     echo "  $ref"
-  done
+  done < <(printf '%s\n' "${!EXTERNAL[@]}" | sort)
 fi
 
 if (( ${#DYNAMIC[@]} > 0 )); then
   echo
   echo "Dynamic references (cannot resolve statically):"
-  for ref in $(printf '%s\n' "${!DYNAMIC[@]}" | sort); do
+  while IFS= read -r ref; do
     echo "  $ref"
-  done
+  done < <(printf '%s\n' "${!DYNAMIC[@]}" | sort)
 fi
 
 exit "$RC"
