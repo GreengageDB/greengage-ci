@@ -44,6 +44,9 @@ jobs:
         run: sudo apt-get install -y <package>
 ```
 
+Replace `<ref>` with a tag, a branch name, or a full commit SHA.
+Use a full commit SHA to pin the version.
+
 In the same repository, use the local path `./.github/actions/apt/mirrors`.
 
 Do not skip the `APT Update` step.
