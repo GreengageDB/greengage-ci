@@ -1,0 +1,273 @@
+# .github/workflows/check-workflow-package.yml
+name: Check workflow package
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - .github/actions/download-artifact-retry/action.yml
+      - .github/actions/restore-load-image/action.yml
+      - .github/actions/tests/install/deb/action.yml
+      - .github/actions/tests/install/rpm/action.yml
+      - .github/workflows/check-workflow-package.yml
+      - .github/workflows/greengage-reusable-package.yml
+      - fixtures/package/**
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GH_REPO: ${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+
+# The package workflow builds packages in the image of the product, uploads
+# them as an artifact, and installs them to test them. The test gives it the
+# images of a fake build: the Makefile in them makes small real packages. The
+# test examines that the inputs work, and that the artifacts have the expected
+# names and files.
+#
+#   name of the image       the scenario
+#   ggdb0_ubuntu22.04       ubuntu 22.04: all the defaults, no installation test
+#   ggdb0_ubuntu            ubuntu: no OS version, own prefix, installation test
+#   ggdb0_ubuntu24.04       ubuntu 24.04: own prefix, installation test, timeout
+#   ggdb0_rockylinux8       rockylinux 8: default prefix, installation test
+#   ggdb0_rockylinux9       rockylinux 9: own prefix, no installation test
+jobs:
+  images:
+    name: Images (${{ matrix.image }})
+    # A pull request from a fork cannot write packages to GHCR
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: ubuntu22.04,  os: ubuntu,     base: 'ubuntu:22.04' }
+          - { image: ubuntu,       os: ubuntu,     base: 'ubuntu:22.04' }
+          - { image: ubuntu24.04,  os: ubuntu,     base: 'ubuntu:24.04' }
+          - { image: rockylinux8,  os: rockylinux, base: 'rockylinux:8' }
+          - { image: rockylinux9,  os: rockylinux, base: 'rockylinux:9' }
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push the image of the fake build
+        shell: bash
+        env:
+          IMAGE: ${{ matrix.image }}
+          OS: ${{ matrix.os }}
+          BASE: ${{ matrix.base }}
+        run: |
+          set -euo pipefail
+          ref=ghcr.io/${GITHUB_REPOSITORY,,}/ggdb0_$IMAGE:$GITHUB_SHA
+          docker build -q --build-arg BASE="$BASE" --build-arg OS="$OS" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            -t "$ref" fixtures/package > /dev/null
+          docker push -q "$ref" > /dev/null
+
+  ubuntu-defaults:
+    name: Package ubuntu 22.04 (defaults)
+    needs: images
+    permissions:
+      contents: read
+      packages: read
+      actions: write
+    uses: $/.github/workflows/greengage-reusable-package.yml
+    with:
+      version: 0
+      target_os: ubuntu
+      target_os_version: '22.04'
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+
+  ubuntu-no-version:
+    name: Package ubuntu (no OS version)
+    needs: images
+    permissions:
+      contents: read
+      packages: read
+      actions: write
+    uses: $/.github/workflows/greengage-reusable-package.yml
+    with:
+      version: 0
+      target_os: ubuntu
+      artifact_prefix: deb-noversion
+      test_install: true
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+
+  ubuntu-all-inputs:
+    name: Package ubuntu 24.04 (all inputs)
+    needs: images
+    permissions:
+      contents: read
+      packages: read
+      actions: write
+    uses: $/.github/workflows/greengage-reusable-package.yml
+    with:
+      version: 0
+      target_os: ubuntu
+      target_os_version: '24.04'
+      artifact_prefix: deb-test
+      test_install: true
+      job_timeout: 15
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+
+  rocky-install:
+    name: Package rockylinux 8 (installation test)
+    needs: images
+    permissions:
+      contents: read
+      packages: read
+      actions: write
+    uses: $/.github/workflows/greengage-reusable-package.yml
+    with:
+      version: 0
+      target_os: rockylinux
+      target_os_version: '8'
+      test_install: true
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+
+  rocky-prefix:
+    name: Package rockylinux 9 (own prefix)
+    needs: images
+    permissions:
+      contents: read
+      packages: read
+      actions: write
+    uses: $/.github/workflows/greengage-reusable-package.yml
+    with:
+      version: 0
+      target_os: rockylinux
+      target_os_version: '9'
+      artifact_prefix: rpm-test
+      test_install: false
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+
+  verify:
+    name: Verify the artifacts
+    needs: [ubuntu-defaults, ubuntu-no-version, ubuntu-all-inputs, rocky-install, rocky-prefix]
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+    steps:
+      - name: Verify the names and the files of the artifacts
+        shell: bash
+        run: |
+          set -uo pipefail
+          rc=0
+          err() { echo "::error::$*"; rc=1; }
+
+          # 1. The artifacts of the run: the packages, and the summary of every
+          # installation test. A scenario without the installation test has no
+          # summary: the input test_install works.
+          want=$(printf '%s\n' \
+            Package-ubuntu22.04 deb-noversion-ubuntu22.04 deb-test-ubuntu24.04 \
+            Package-rockylinux8 rpm-test-rockylinux9 \
+            install_deb-noversion-ubuntu22.04_summary \
+            install_deb-test-ubuntu24.04_summary \
+            install_Package-rockylinux8_summary | sort)
+          got=$(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '.artifacts[].name' | sort)
+          if ! diff <(echo "$want") <(echo "$got"); then
+            err "The artifacts of the run are not the expected artifacts"
+          fi
+
+          # 2. The files of a package artifact and the build environment
+          # check_package <artifact> <deb|el8|el9> <build target>
+          check_package() {
+            local dir="art/$1" want_files got_files line
+            case $2 in
+              deb) want_files="build-info.txt greengage0-dbgsym_0.00.00_amd64.ddeb greengage0_0.00.00_amd64.build greengage0_0.00.00_amd64.buildinfo greengage0_0.00.00_amd64.changes greengage0_0.00.00_amd64.deb" ;;
+              *)   want_files="build-info.txt greengage0-0.00.00-1.$2.x86_64.rpm" ;;
+            esac
+            if ! gh run download "$GITHUB_RUN_ID" --name "$1" --dir "$dir"; then
+              err "Cannot download the artifact $1"
+              return
+            fi
+            want_files=$(tr ' ' '\n' <<< "$want_files" | sort)
+            got_files=$(cd "$dir" && find . -type f -printf '%P\n' | sort)
+            if ! diff <(echo "$want_files") <(echo "$got_files"); then
+              err "The files of the artifact $1 are not the expected files"
+            fi
+            # The workflow gives these to the build: the number of the run, no
+            # tests, and no CONFIGURE_FLAGS (the image sets it, the workflow unsets)
+            for line in "TARGET=$3" "BUILDNUMBER=$GITHUB_RUN_NUMBER" "SKIP_UNITTESTS=1" "CONFIGURE_FLAGS="; do
+              grep -qxF "$line" "$dir/build-info.txt" || err "$1: build-info.txt has no line $line"
+            done
+          }
+
+          # 3. The summary of an installation test: the package is installed
+          check_summary() {
+            local dir="sum/$1"
+            if ! gh run download "$GITHUB_RUN_ID" --name "$1" --dir "$dir"; then
+              err "Cannot download the artifact $1"
+              return
+            fi
+            grep -qF 'No errors' "$dir/SUMMARY.md" || err "$1: the installation test has errors"
+            if [ ! -s "$dir/greengage0.txt" ] || grep -qF 'not-installed' "$dir/greengage0.txt"; then
+              err "$1: the package greengage0 is not installed"
+            fi
+          }
+
+          check_package Package-ubuntu22.04        deb pkg-deb
+          check_package deb-noversion-ubuntu22.04  deb pkg-deb
+          check_package deb-test-ubuntu24.04       deb pkg-deb
+          check_package Package-rockylinux8        el8 pkg-rpm
+          check_package rpm-test-rockylinux9       el9 pkg-rpm
+
+          check_summary install_deb-noversion-ubuntu22.04_summary
+          check_summary install_deb-test-ubuntu24.04_summary
+          check_summary install_Package-rockylinux8_summary
+
+          [ "$rc" = 0 ] && echo "::notice::The artifacts are correct."
+          exit $rc
+
+  cleanup:
+    name: Cleanup
+    needs: verify
+    # The token of a fork PR cannot delete packages
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      packages: write
+    steps:
+      - name: Delete the artifacts and the images
+        shell: bash
+        run: |
+          set -u
+          rc=0
+          for id in $(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts" \
+              --jq '.artifacts[].id'); do
+            gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id" || rc=1
+          done
+          for pkg in ggdb0_ubuntu22.04 ggdb0_ubuntu ggdb0_ubuntu24.04 ggdb0_rockylinux8 ggdb0_rockylinux9; do
+            out=$(gh api -X DELETE \
+              "/orgs/${GH_REPO%%/*}/packages/container/${GH_REPO#*/}%2F$pkg" 2>&1) ||
+              case $out in
+                *"Not Found"*) ;;
+                *) echo "::warning::Cannot delete the package $pkg: $out" ;;
+              esac
+          done
+          exit $rc
