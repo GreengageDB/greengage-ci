@@ -4,7 +4,7 @@ This workflow builds Docker images for the Greengage project and caches them for
 
 ## Actual version
 
-- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-build.yml@CI-6748`
+- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-build.yml@v67`
 
 ## Purpose
 
@@ -62,7 +62,7 @@ To integrate this workflow into your pipeline:
         contents: read
         packages: write
         actions: write
-      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-build.yml@CI-6748
+      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-build.yml@v67
       with:
         version: 7
         target_os: ubuntu
@@ -86,7 +86,7 @@ To integrate this workflow into your pipeline:
         contents: read
         packages: write
         actions: write
-      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-build.yml@CI-6748
+      uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-build.yml@v67
       with:
         version: 6
         target_os: ${{ matrix.target_os }}
