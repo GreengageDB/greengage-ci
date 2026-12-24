@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: APT Install
-        uses: GreengageDB/greengage-ci/.github/actions/apt/install@CI-6748
+        uses: GreengageDB/greengage-ci/.github/actions/apt/install@v67
         with:
           packages: git curl build-essential
 ```
@@ -46,7 +46,7 @@ With the Greengage repository:
 
 ```yaml
       - name: APT Install
-        uses: GreengageDB/greengage-ci/.github/actions/apt/install@CI-6748
+        uses: GreengageDB/greengage-ci/.github/actions/apt/install@v67
         with:
           packages: greengage6 greengage7
           add_greengage_repo: 'true'
