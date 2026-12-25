@@ -73,7 +73,6 @@ jobs:
 
       # Login to GitHub Container Registry for local PRs OR push
       - name: Login to GitHub Container Registry
-        id: login
         continue-on-error: true
         if: >
           github.event_name == 'push' ||
