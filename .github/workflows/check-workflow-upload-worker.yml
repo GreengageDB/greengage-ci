@@ -1,0 +1,37 @@
+# .github/workflows/check-workflow-upload-worker.yml
+# It does what a repository that uses the upload workflow does: it calls the
+# workflow on a push of the branch or of a tag. It has no checks. The main
+# workflow "Check workflow upload" pushes the branch and the tags, and examines
+# the result.
+name: Check workflow upload (worker)
+
+on:
+  push:
+    branches: [ci-test-upload]
+    tags: ['0.02.01', '0.01.99']
+
+permissions: {}
+
+# Nothing is cancelled. A push of the same ref waits for the run before it, so
+# the two pushes of the branch run one after another. The suffix "-caller" is
+# for the linter: the group of a caller must differ from the group of a called
+# workflow, because both start with the name of the caller.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-caller
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Upload
+    permissions:
+      contents: read
+      packages: write
+    uses: $/.github/workflows/greengage-reusable-upload.yml
+    with:
+      version: 0
+      target_os: dummyos
+      target_os_version: '_upload'
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

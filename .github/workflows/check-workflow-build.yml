@@ -1,0 +1,288 @@
+# .github/workflows/check-workflow-build.yml
+name: Check workflow build
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - .github/actions/apt/install/action.yml
+      - .github/actions/apt/mirrors/action.yml
+      - .github/actions/docker/enable-ipv6/action.yml
+      - .github/actions/docker/move-storage/action.yml
+      - .github/actions/maximize-disk-space/action.yml
+      - .github/actions/restore-load-image/action.yml
+      - .github/workflows/check-workflow-build-worker.yml
+      - .github/workflows/check-workflow-build.yml
+      - .github/workflows/greengage-reusable-build.yml
+      - fixtures/build/**
+      - '!fixtures/build/**/*.md'
+permissions: {}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  GH_REPO: ${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  build-push:
+    name: Build and push (${{ matrix.name }})
+    # A pull request from a fork cannot write packages to GHCR
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: no version
+          - name: with version
+            target_os_version: '_build'
+            skip_unittests: '1'
+    permissions:
+      contents: read
+      packages: write
+      actions: write
+    uses: $/.github/workflows/greengage-reusable-build.yml
+    with:
+      version: 0
+      target_os: dummyos
+      target_os_version: ${{ matrix.target_os_version }}
+      skip_unittests: ${{ matrix.skip_unittests }}
+      dockerfile_prefix: fixtures/build/Dockerfile
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+  # The image must come from GHCR. Do not use restore-load-image here: after a
+  # failed push it takes the image from the cache and hides the failure.
+  verify-push:
+    name: Verify push (${{ matrix.name }})
+    needs: build-push
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: no version
+          - name: with version
+            target_os_version: '_build'
+            skip_unittests: '1'
+    steps:
+      - name: Verify the image in GHCR and the build arguments
+        shell: bash
+        env:
+          IMAGE_REPO: ghcr.io/${{ github.repository }}
+          IMAGE_NAME: ggdb0_dummyos${{ matrix.target_os_version }}
+          # The default value of the workflow is 22.04
+          EXPECTED_OS_VERSION: ${{ matrix.target_os_version || '22.04' }}
+          EXPECTED_SKIP_UNITTESTS: ${{ matrix.skip_unittests }}
+        run: |
+          set -u
+          image=${IMAGE_REPO,,}/$IMAGE_NAME:$GITHUB_SHA
+          docker pull "$image"
+
+          actual_os=$(docker run --rm "$image" printenv OS_VERSION)
+          actual_skip=$(docker run --rm "$image" printenv SKIP_UNITTESTS)
+          echo "OS_VERSION='$actual_os' SKIP_UNITTESTS='$actual_skip'"
+
+          [ "$actual_os" = "$EXPECTED_OS_VERSION" ] ||
+            { echo "::error::OS_VERSION: expected '$EXPECTED_OS_VERSION'"; exit 1; }
+          [ "$actual_skip" = "$EXPECTED_SKIP_UNITTESTS" ] ||
+            { echo "::error::SKIP_UNITTESTS: expected '$EXPECTED_SKIP_UNITTESTS'"; exit 1; }
+  # A pull request, and the login fails: the workflow does not try to push, it
+  # shows a warning and saves the image to the cache.
+  build-cache:
+    name: Build with the cache fallback
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      packages: write
+      actions: write
+    uses: $/.github/workflows/greengage-reusable-build.yml
+    with:
+      version: 0
+      target_os: dummyos
+      # Not _build: the image of the push scenario has this name in GHCR
+      target_os_version: '_cached'
+      skip_unittests: '1'
+      dockerfile_prefix: fixtures/build/Dockerfile
+    secrets:
+      # The login fails
+      ghcr_token: invalid-token
+  # The image is not in GHCR, so the action can take it only from the cache
+  verify-cache:
+    name: Verify cache
+    needs: build-cache
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+    steps:
+      - name: Restore and load the image
+        uses: $/.github/actions/restore-load-image
+        with:
+          version: 0
+          target_os: dummyos
+          target_os_version: '_cached'
+          save_tar: 'false'
+      - name: Verify the image
+        shell: bash
+        env:
+          IMAGE_REPO: ghcr.io/${{ github.repository }}
+        run: |
+          set -u
+          docker image inspect "${IMAGE_REPO,,}/ggdb0_dummyos_cached:$GITHUB_SHA" > /dev/null
+      # The image can be in the cache after a failed push too. The steps show
+      # which way the workflow took.
+      - name: Verify the steps of the build
+        shell: bash
+        run: |
+          set -uo pipefail
+          rc=0
+          steps=$(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs" \
+            --jq '.jobs[] | select(.name | startswith("Build with the cache fallback")) | .steps')
+          steps=$(jq -s 'add // []' <<< "$steps")
+          expect() {  # expect <step> <conclusion>
+            local actual
+            actual=$(jq -r --arg n "$1" 'map(select(.name == $n)) | .[0].conclusion // "none"' <<< "$steps")
+            echo "::notice::$1: $actual"
+            [ "$actual" = "$2" ] || { echo "::error::The step \"$1\" is $actual, expected $2"; rc=1; }
+          }
+          # After the failed login, the push is not tried
+          expect "Install retry"                              skipped
+          expect "Push developer's and SHA tag image"         skipped
+          expect "Report that the image is only in the cache" success
+          expect "Save SHA image"                             success
+          expect "Cache SHA image"                            success
+          exit $rc
+  # A push event, and the login fails: the job fails at the login, and does not
+  # save the image to the cache. The worker starts on a push of the branch.
+  push-event:
+    name: Failed login on a push event
+    # A pull request from a fork has no secrets
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: write
+    env:
+      BRANCH: ci-test-build
+      WORKER_WF: check-workflow-build-worker.yml
+    steps:
+      - name: Prepare the cleanup script and remove leftovers
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Deletes the branch with its commits
+          cat > "$RUNNER_TEMP/cleanup.sh" <<'SCRIPT'
+          set -uo pipefail
+          rc=0
+          # fails harmlessly while the workflow has never run
+          for id in $(gh run list --workflow "$WORKER_WF" --limit 30 --json databaseId,status \
+              --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+            gh run cancel "$id" || true
+          done
+          if gh api "repos/$GH_REPO/git/ref/heads/$BRANCH" > /dev/null 2>&1; then
+            gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH" || rc=1
+          fi
+          exit $rc
+          SCRIPT
+
+          bash "$RUNNER_TEMP/cleanup.sh"
+
+      - name: Git checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          # PAT: a push with github.token does not start workflows
+          token: ${{ secrets.TEST_RELEASE_TOKEN }}
+
+      - name: Push the branch
+        id: push
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "$(git log -1 --pretty=%an)"
+          git config user.email "$(git log -1 --pretty=%ae)"
+          git checkout -q -b "$BRANCH"
+          git commit -q --allow-empty -m "Test workflow Build (expected fail)"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git push -q origin "$BRANCH"
+
+      - name: Wait for the run of the worker
+        id: wait
+        shell: bash
+        env:
+          SHA: ${{ steps.push.outputs.sha }}
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 1500))
+          while :; do
+            runs=$(gh run list --workflow "$WORKER_WF" --limit 20 \
+              --json databaseId,headSha,status,conclusion)
+            run=$(jq -c --arg s "$SHA" 'map(select(.headSha == $s)) | .[0] // empty' <<< "$runs")
+            if [ -n "$run" ] && [ "$(jq -r .status <<< "$run")" = completed ]; then break; fi
+            [ "$SECONDS" -lt "$deadline" ] || { echo "::error::The run of the worker is not complete"; exit 1; }
+            sleep 15
+          done
+          echo "id=$(jq -r .databaseId <<< "$run")" >> "$GITHUB_OUTPUT"
+          echo "conclusion=$(jq -r .conclusion <<< "$run")" >> "$GITHUB_OUTPUT"
+
+      - name: Verify the result
+        shell: bash
+        env:
+          RUN_ID: ${{ steps.wait.outputs.id }}
+          CONCLUSION: ${{ steps.wait.outputs.conclusion }}
+        run: |
+          set -uo pipefail
+          rc=0
+          echo "Run: https://github.com/$GH_REPO/actions/runs/$RUN_ID"
+          [ "$CONCLUSION" = failure ] || { echo "::error::The run of the worker is $CONCLUSION, expected failure"; rc=1; }
+
+          steps=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" \
+            --jq '.jobs[] | select(.name | startswith("Build")) | .steps')
+          steps=$(jq -s 'add // []' <<< "$steps")
+          expect() {  # expect <step> <conclusion>
+            local actual
+            actual=$(jq -r --arg n "$1" 'map(select(.name == $n)) | .[0].conclusion // "none"' <<< "$steps")
+            echo "::notice::$1: $actual"
+            [ "$actual" = "$2" ] || { echo "::error::The step \"$1\" is $actual, expected $2"; rc=1; }
+          }
+          # The job fails at the login, and no step after it runs
+          expect "Login to GitHub Container Registry"         failure
+          expect "Push developer's and SHA tag image"         skipped
+          expect "Report that the image is only in the cache" skipped
+          expect "Cache SHA image"                            skipped
+          exit $rc
+
+      - name: Cleanup
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/cleanup.sh" ]; then bash "$RUNNER_TEMP/cleanup.sh"; fi
+  cleanup:
+    name: Cleanup
+    needs: [verify-push, verify-cache]
+    # The token of a fork PR cannot delete packages
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      packages: write
+      actions: write
+    steps:
+      - name: Delete test packages and cache
+        shell: bash
+        run: |
+          set -u
+          repo_name=${GITHUB_REPOSITORY#*/}
+          for pkg in ggdb0_dummyos ggdb0_dummyos_build; do
+            out=$(gh api -X DELETE \
+              "/orgs/$GITHUB_REPOSITORY_OWNER/packages/container/$repo_name%2F$pkg" 2>&1) ||
+              case $out in
+                *"Not Found"*) ;;
+                *) echo "::warning::Cannot delete the package $pkg: $out" ;;
+              esac
+          done
+          gh cache delete "ggdb0_dummyos_cached_$GITHUB_SHA" || true

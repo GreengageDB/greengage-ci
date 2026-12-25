@@ -73,7 +73,8 @@ jobs:
 
       # Login to GitHub Container Registry for local PRs OR push
       - name: Login to GitHub Container Registry
-        continue-on-error: true
+        id: login
+        continue-on-error: ${{ github.event_name != 'push' }}
         if: >
           github.event_name == 'push' ||
           (github.event_name == 'pull_request' &&
@@ -116,10 +117,7 @@ jobs:
             .
 
       - name: Install retry
-        if: >
-          github.event_name == 'push' ||
-          (github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository)
+        if: steps.login.outcome == 'success'
         uses: $/.github/actions/apt/install
         with:
           packages: retry
@@ -128,24 +126,16 @@ jobs:
       - name: Push developer's and SHA tag image
         id: push
         continue-on-error: ${{ github.event_name != 'push' }}
-        if: >
-          github.event_name == 'push' ||
-          (github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository)
+        if: steps.login.outcome == 'success'
         env:
           head_ref: ${{ github.head_ref }}
         run: |
+          retry -t 3 docker push "$IMAGE:${{ github.sha }}"
           if [ -n "$head_ref" ]; then
             DEV_TAG="${head_ref//[!a-zA-Z0-9._-]/_}"
             docker tag  "$IMAGE:${{ github.sha }}" "$IMAGE:$DEV_TAG"
             retry -t 3 docker push "$IMAGE:$DEV_TAG"
           fi
-          retry -t 3 docker push "$IMAGE:${{ github.sha }}"
-
-      - name: Report that the image is only in the cache
-        if: steps.push.outcome == 'failure'
-        shell: bash
-        run: echo "::warning::The image was not pushed to GHCR. It is in the cache."
 
       # Save and cache only when push to GHCR did not succeed (fork PRs, unexpected failures)
       - name: Save SHA image
@@ -153,8 +143,14 @@ jobs:
         run: docker save "$IMAGE:${{ github.sha }}" > "${IMAGE_NAME}_${{ github.sha }}.tar"
 
       - name: Cache SHA image
+        id: cache
         if: steps.push.outcome != 'success'
         uses: actions/cache/save@v6
         with:
           path: ${{ env.IMAGE_NAME }}_${{ github.sha }}.tar
           key:  ${{ env.IMAGE_NAME }}_${{ github.sha }}
+
+      - name: Report that the image is only in the cache
+        if: steps.cache.outcome == 'success'
+        shell: bash
+        run: echo "::warning::The image was not pushed to GHCR. It is in the cache."
