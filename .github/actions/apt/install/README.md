@@ -74,7 +74,7 @@ The action runs these steps in this order.
    - Fetches the GPG key from `$GREENGAGE_REPO_URL/repositories/gpg` and writes it to `/etc/apt/keyrings/greengagedb.gpg`. The step skips this if the key file already exists and is not empty.
    - Writes `/etc/apt/sources.list.d/greengagedb.list` with the repository for the Ubuntu version of the runner. The version comes from `VERSION_ID` in `/etc/os-release`.
 
-3. **APT Update.** Runs `apt-get update` with `DEBIAN_FRONTEND=noninteractive`, quiet output, and `-o Acquire::https::Verify-Peer=false`. This picks up the mirrors from step 1 and the Greengage repository from step 2.
+3. **APT Update.** Runs `apt-get update` with `DEBIAN_FRONTEND=noninteractive`, quiet output, and `-o Acquire::https::Verify-Peer=false` (only if add_greengage_repo is enabled). This picks up the mirrors from step 1 and the Greengage repository from step 2.
 
 4. **APT Install.** Runs `apt-get install -y -q` for the packages in the `packages` input. `DEBIAN_FRONTEND=noninteractive` is set.
 
