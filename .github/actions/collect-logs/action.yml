@@ -1,22 +1,22 @@
 # .github/actions/collect-logs/action.yml
-name: "Collect Logs from Docker Container"
-description: "Collects logs from a Docker container after test execution"
+name: Collect Logs from Docker Container
+description: Collects logs from a Docker container after test execution
 
 inputs:
   log_dir:
-    description: 'Directory where logs are stored'
+    description: Directory where logs are stored
     required: false
-    default: '/logs'
+    default: /logs
   log_path_prefix:
-    description: 'Prefix for logs directory'
+    description: Prefix for logs directory
     default: ''
     required: false
   docker_host:
-    description: 'Docker host string (e.g., ssh://qemu-vm)'
+    description: Docker host string (e.g., ssh://qemu-vm)
     default: ''
     required: false
   params:
-    description: 'Params for find util'
+    description: Params for find util
     required: false
     default: |
       gpAdminLogs d gpAdminLogs
@@ -26,7 +26,7 @@ inputs:
       gpdb_src/gpAux/gpdemo/datadirs d pg_log
 
 runs:
-  using: "composite"
+  using: composite
   steps:
     - name: Collect logs
       shell: bash
@@ -59,7 +59,7 @@ runs:
                   echo "Searching '$name' in $src"
                   safe_suffix=$(tr -d $'"\\:<>|*?\r\n' <<< "$name" | sed -E 's/\.+/./g;s/^\.//;s/\.$//')
                   find "$src" -name "$name" -type "$type" -print \
-                    -exec tar -rf "${LOG_DIR}/${LOG_PATH_PREFIX}_${safe_suffix}.tar" "{}" +
+                    -exec tar -rf "$LOG_DIR/${LOG_PATH_PREFIX}_${safe_suffix}.tar" "{}" +
                 fi
               done <<< "$PARAMS"
               chmod -R a+rwX "$LOG_DIR" 2>/dev/null && ls -lah "$LOG_DIR"

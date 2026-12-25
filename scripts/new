@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# scripts/new
+# Create an action or a reusable workflow with the README file and the test
+# workflow from the templates.
+#   usage: new action <path>     for example: new action docker/move-storage
+#          new workflow <name>   for example: new workflow tests-regression
+set -euo pipefail
+
+# Prefix of the reusable workflow files
+prefix=greengage-reusable-
+
+usage() {
+  echo "usage: ${0##*/} action <path> | workflow <name>" >&2
+  exit 2
+}
+
+[[ $# -eq 2 ]] || usage
+kind=$1 id=$2
+
+cd "$(git rev-parse --show-toplevel)"
+
+# "docker/move-storage" -> "Docker move storage"
+words=${id//[\/_-]/ }
+title="${words^}"
+# "tests-regression" -> "Tests Regression"
+title_case=$(sed -E 's/\b(.)/\u\1/g' <<< "$words")
+
+created=()
+
+# render <template> <file> <placeholder=value>...
+render() {
+  local template=$1 file=$2 expr=() pair
+  shift 2
+  for pair in "$@"; do
+    expr+=(-e "s|${pair%%=*}|${pair#*=}|g")
+  done
+  if [[ -e $file ]]; then
+    echo "error: $file exists" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$file")"
+  sed "${expr[@]}" "templates/$template" > "$file"
+  created+=("$file")
+}
+
+case $kind in
+  action)
+    [[ $id =~ ^[a-z0-9][a-z0-9/_-]*$ ]] || { echo "error: bad path '$id'" >&2; exit 2; }
+    dashes=${id//\//-}
+    dir=.github/actions/$id
+    render action.yml.tmpl "$dir/action.yml" \
+      "<path>=$id" "<Action name>=$title"
+    render action-README.md.tmpl "$dir/README.md" \
+      "<path>=$id" "<Action name>=$title"
+    render check-action.yml.tmpl ".github/workflows/check-action-$dashes.yml" \
+      "<path-with-dashes>=$dashes" "<path>=$id"
+    ;;
+  workflow)
+    [[ $id =~ ^[a-z0-9][a-z0-9_-]*$ ]] || { echo "error: bad name '$id'" >&2; exit 2; }
+    upper=${id^^}
+    render reusable-workflow.yml.tmpl ".github/workflows/$prefix$id.yml" \
+      "<name>=$id" "<Name>=$title_case"
+    render reusable-README.md.tmpl "README/REUSABLE-${upper}.md" \
+      "<name>=$id" "<Workflow name>=Greengage Reusable $title_case"
+    render check-workflow.yml.tmpl ".github/workflows/check-workflow-$id.yml" \
+      "<name>=$id"
+    ;;
+  *) usage ;;
+esac
+
+printf 'created: %s\n' "${created[@]}"
+echo "Replace the other <placeholders> in these files."

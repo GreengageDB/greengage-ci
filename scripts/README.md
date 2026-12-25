@@ -1,0 +1,45 @@
+# Scripts
+
+Helper scripts for the maintainers of this repository. Run them from any
+directory of the repository.
+
+| Script           | Purpose                                             |
+| ---------------- | --------------------------------------------------- |
+| `new`            | Create an action or a reusable workflow from the    |
+|                  | templates in `templates/`.                          |
+| `show-versions`  | Show the latest version tag of each action and      |
+|                  | reusable workflow.                                  |
+| [`show-deps`]    | Show transitive local dependencies or transitive    |
+|                  | users of an action or a reusable workflow.          |
+| `set-refs.bash`  | Set the refs in the documentation and examples.     |
+|                  | The `Check repository refs` workflow runs it.       |
+
+[`show-deps`]: README-show-deps.md
+
+## new
+
+```bash
+scripts/new action docker/move-storage
+scripts/new workflow tests-regression
+```
+
+The script creates the files and the test workflow. It does not overwrite
+existing files. Replace the remaining `<placeholders>` in the new files.
+
+## show-versions
+
+```bash
+scripts/show-versions
+```
+
+For each file, the script shows the latest `vNN` tag in which the file changed.
+`<none>` means that no tag has a change of this file.
+
+## set-refs.bash
+
+```bash
+bash scripts/set-refs.bash origin/<base> <head-branch> <ref>
+```
+
+You do not usually run this script yourself. See
+[REFS.md](../README/REFS.md).

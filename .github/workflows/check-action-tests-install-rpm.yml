@@ -1,0 +1,109 @@
+# .github/workflows/check-action-tests-install-rpm.yml
+name: Check action tests/install/rpm
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - .github/actions/download-artifact-retry/action.yml
+      - .github/actions/tests/install/rpm/action.yml
+      - .github/workflows/check-action-tests-install-rpm.yml
+permissions: {}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  functional:
+    name: ${{ matrix.image }} (${{ matrix.case }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['rockylinux/rockylinux:8', 'rockylinux/rockylinux:9']
+        case: [ok, broken]
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+      # "broken" depends on a missing package, so the action must fail
+      - name: Build test package
+        id: build
+        shell: bash
+        env:
+          IMAGE: ${{ matrix.image }}
+          CASE: ${{ matrix.case }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q && sudo apt-get install -y -q rpm
+          requires=''
+          if [ "$CASE" = broken ]; then requires='Requires: greengage0-no-such-package'; fi
+          printf '%s\n' 'Name: greengage0' 'Version: 0.00.00' 'Release: 1' \
+            'Summary: CI test package' 'License: Apache-2.0' 'BuildArch: noarch' "$requires" \
+            '%description' 'Temporary package of the action test.' \
+            '%install' 'mkdir -p %{buildroot}/usr/bin' \
+            "printf '#!/bin/sh\necho ok\n' > %{buildroot}/usr/bin/greengage0" \
+            '%files' '%attr(755,root,root) /usr/bin/greengage0' > "$RUNNER_TEMP/test.spec"
+          # gzip payload: readable by the rpm of every target image
+          rpmbuild -bb --define "_topdir $RUNNER_TEMP/rpmbuild" \
+            --define "_rpmdir $RUNNER_TEMP/out" \
+            --define "_build_name_fmt %{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm" \
+            --define "_binary_payload w9.gzdio" "$RUNNER_TEMP/test.spec"
+          echo "artifact=rpm-test-${IMAGE//[^a-z0-9.]/-}-$CASE" >> "$GITHUB_OUTPUT"
+      - name: Upload test package
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.build.outputs.artifact }}
+          path: ${{ runner.temp }}/out/*.rpm
+          if-no-files-found: error
+          retention-days: 1
+      - name: Uses tests/install/rpm action
+        id: install
+        continue-on-error: ${{ matrix.case == 'broken' }}
+        uses: ./.github/actions/tests/install/rpm
+        with:
+          test_docker: ${{ matrix.image }}
+          artifact_name: ${{ steps.build.outputs.artifact }}
+          add_greengage_repo: 'false' # there is no Greengage rpm repository
+          pre_install_commands: touch /tmp/pre-install-done
+          verify_commands: test -f /tmp/pre-install-done && greengage0
+      - name: Test result
+        shell: bash
+        env:
+          CASE: ${{ matrix.case }}
+          OUTCOME: ${{ steps.install.outcome }}
+        run: |
+          set -euo pipefail
+          cat summary/SUMMARY.md
+          if [ "$CASE" = ok ]; then
+            [ "$OUTCOME" = success ]
+            grep -F 'No errors' summary/SUMMARY.md
+            [ -s summary/greengage0.txt ]
+            ! grep -F 'not-installed' summary/greengage0.txt || exit 1
+          else
+            [ "$OUTCOME" = failure ]
+            # it must fail at install, not earlier (network, image pull, etc.)
+            grep -F 'dnf install -y /rpm-packages' summary/SUMMARY.md
+          fi
+  cleanup:
+    name: Cleanup
+    needs: functional
+    # the token of a fork PR cannot delete artifacts
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete test artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ids=$(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '.artifacts[].id')
+          for id in $ids; do
+            gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"
+          done

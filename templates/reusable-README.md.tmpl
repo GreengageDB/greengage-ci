@@ -1,0 +1,49 @@
+# <Workflow name>
+
+<One sentence: what the workflow does.>
+
+## Actual version
+
+- `greengagedb/greengage-ci/.github/workflows/greengage-reusable-<name>.yml@<tag>`
+
+## Usage
+
+```yaml
+jobs:
+  <job_id>:
+    uses: greengagedb/greengage-ci/.github/workflows/greengage-reusable-<name>.yml@<tag>
+    with:
+      version: 7
+      target_os: ubuntu
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+```
+
+## Inputs and secrets
+
+| Name         | Kind   | Description        | Required | Default |
+| ------------ | ------ | ------------------ | -------- | ------- |
+| `version`    | Input  | Greengage version  | Yes      | -       |
+| `target_os`  | Input  | Target OS          | Yes      | -       |
+| `ghcr_token` | Secret | Token for GHCR     | Yes      | -       |
+
+## Outputs
+
+| Name       | Description                |
+| ---------- | -------------------------- |
+| `<output>` | <What the output contains> |
+
+## Permissions
+
+| Permission      | Reason     |
+| --------------- | ---------- |
+| `contents: read` | <Reason>  |
+
+## What it does
+
+1. <Step>.
+2. <Step>.
+
+## Notes
+
+- <Only what is not clear from the code.>
