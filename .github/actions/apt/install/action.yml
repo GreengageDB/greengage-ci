@@ -29,23 +29,30 @@ runs:
       env:
         GREENGAGE_REPO_URL: ${{ inputs.greengage_repo_url }}
       run: |
+        OS_VERSION=$(. /etc/os-release && echo "$VERSION_ID")
+        REPO_BASE="$GREENGAGE_REPO_URL/repositories/ubuntu/$OS_VERSION/x86_64"
+
+        if ! curl -fsSL -r 0-0 --retry 3 --retry-delay 2 \
+            "$REPO_BASE/dists/greengagedb/Release" >/dev/null 2>&1; then
+          echo "::error::Greengage repository for Ubuntu $OS_VERSION does not exist at $REPO_BASE"
+          exit 1
+        fi
+
+        sudo install -d -m 0755 /etc/apt/keyrings
         if [ ! -s /etc/apt/keyrings/greengagedb.gpg ]; then
-          curl -fsSL "$GREENGAGE_REPO_URL/repositories/gpg" | \
+          curl -fsSL --retry 3 --retry-delay 2 "$GREENGAGE_REPO_URL/repositories/gpg" | \
             sudo gpg --batch --no-tty --dearmor --yes -o /etc/apt/keyrings/greengagedb.gpg
         fi
-        OS_VERSION=$(. /etc/os-release && echo $VERSION_ID)
+
         sudo tee /etc/apt/sources.list.d/greengagedb.list >/dev/null <<EOF
-        deb [signed-by=/etc/apt/keyrings/greengagedb.gpg] $GREENGAGE_REPO_URL/repositories/ubuntu/$OS_VERSION/x86_64 greengagedb main
+        deb [signed-by=/etc/apt/keyrings/greengagedb.gpg] $REPO_BASE greengagedb main
         EOF
 
     - name: APT Update
       env:
-        APT_OPTS: ${{ inputs.add_greengage_repo == 'true' && '-o Acquire::https::Verify-Peer=false -q' || '-q' }}
         DEBIAN_FRONTEND: noninteractive
       shell: bash
-      run: |
-        # shellcheck disable=SC2086 # The split is intentional. APT_OPTS contains more than one option
-        sudo apt-get update $APT_OPTS
+      run: sudo apt-get update -q
 
     - name: APT Install
       env:
