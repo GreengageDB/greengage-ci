@@ -73,7 +73,7 @@ jobs:
 
       # Login to GitHub Container Registry for local PRs OR push
       - name: Login to GitHub Container Registry
-        continue-on-error: true
+        continue-on-error: ${{ github.event_name != 'push' }}
         if: >
           github.event_name == 'push' ||
           (github.event_name == 'pull_request' &&
@@ -135,12 +135,12 @@ jobs:
         env:
           head_ref: ${{ github.head_ref }}
         run: |
+          retry -t 3 docker push "$IMAGE:${{ github.sha }}"
           if [ -n "$head_ref" ]; then
             DEV_TAG="${head_ref//[!a-zA-Z0-9._-]/_}"
             docker tag  "$IMAGE:${{ github.sha }}" "$IMAGE:$DEV_TAG"
             retry -t 3 docker push "$IMAGE:$DEV_TAG"
           fi
-          retry -t 3 docker push "$IMAGE:${{ github.sha }}"
 
       - name: Report that the image is only in the cache
         if: steps.push.outcome == 'failure'
