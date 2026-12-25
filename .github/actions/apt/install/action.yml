@@ -31,7 +31,7 @@ runs:
       run: |
         if [ ! -s /etc/apt/keyrings/greengagedb.gpg ]; then
           curl -fsSL "$GREENGAGE_REPO_URL/repositories/gpg" | \
-            sudo gpg --batch --no-tty --dearmor -o /etc/apt/keyrings/greengagedb.gpg
+            sudo gpg --batch --no-tty --dearmor --yes -o /etc/apt/keyrings/greengagedb.gpg
         fi
         OS_VERSION=$(. /etc/os-release && echo $VERSION_ID)
         sudo tee /etc/apt/sources.list.d/greengagedb.list >/dev/null <<EOF
