@@ -117,7 +117,7 @@ jobs:
  
           # 1. The branch
           git checkout -q -b "$BRANCH"
-          git commit -q --allow-empty -m "Test commit 1"
+          git commit -q --allow-empty -m "Test workflow Upload (commit 1)"
           seed 1
           echo "first=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           git push -q origin "$BRANCH"
@@ -127,7 +127,7 @@ jobs:
           git push -q origin "refs/tags/$HIGH_TAG"
  
           # 3. The branch moves
-          git commit -q --allow-empty -m "Test commit 2"
+          git commit -q --allow-empty -m "Test workflow Upload (commit 2)"
           seed 2
           echo "second=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           git push -q origin "$BRANCH"

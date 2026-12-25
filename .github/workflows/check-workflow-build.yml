@@ -206,7 +206,7 @@ jobs:
           git config user.name "$(git log -1 --pretty=%an)"
           git config user.email "$(git log -1 --pretty=%ae)"
           git checkout -q -b "$BRANCH"
-          git commit -q --allow-empty -m "Test commit"
+          git commit -q --allow-empty -m "Test workflow Build (expected fail)"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           git push -q origin "$BRANCH"
 
