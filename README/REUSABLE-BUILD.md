@@ -20,12 +20,14 @@ To integrate this workflow into your pipeline:
 
 ### Inputs
 
-| Name                | Description                                            | Required | Type    | Default |
-|---------------------|--------------------------------------------------------|----------|---------|---------|
-| `version`           | Greengage version (e.g., `6` or `7`)                   | Yes      | String  | -       |
-| `target_os`         | Target operating system (e.g., `ubuntu`, `rockylinux`) | Yes      | String  | -       |
-| `target_os_version` | Target OS version (e.g., ``, `24.04`)                  | No       | String  | `''`    |
-| `skip_unittests`    | Skip unit tests during build (set to `1` to skip)      | No       | String  | `''`    |
+| Name                | Description                                            | Required | Type    | Default         |
+|---------------------|--------------------------------------------------------|----------|---------|-----------------|
+| `version`           | Greengage version (e.g., `6` or `7`)                   | Yes      | String  | -               |
+| `target_os`         | Target operating system (e.g., `ubuntu`, `rockylinux`) | Yes      | String  | -               |
+| `target_os_version` | Target OS version (e.g., ``, `24.04`)                  | No       | String  | `''`            |
+| `skip_unittests`    | Skip unit tests during build (set to `1` to skip)      | No       | String  | `''`            |
+| `job_timeout`       | Job timeout in minutes (1–360)                         | No       | Number  | `40`            |
+| `dockerfile_prefix` | Dockerfile path without the `.<target_os>` suffix      | No       | String  | `ci/Dockerfile` |
 
 ### Secrets
 
@@ -43,7 +45,11 @@ To integrate this workflow into your pipeline:
 - **OS-specific mirrors**: During build, mirror optimization is applied per target OS.
   For `ubuntu`, `azure.archive.ubuntu.com` is resolved and injected via `--add-host` for `archive.ubuntu.com` and `security.ubuntu.com`, falling back to default mirrors if unreachable.
   For other OSes (e.g., `rockylinux`), no mirror override is applied.
-- **Caching**: The built image is saved as a `.tar` file and cached using `actions/cache/save@v6` with a key matching the image tag.
+- **Caching**: The workflow saves the image as a `.tar` file in the cache with
+  `actions/cache/save@v6`. The key matches the image tag. This happens only if
+  the image is not pushed to GHCR: for example, in a pull request from a fork,
+  or if the login or the push to GHCR fails. In the last case, the workflow
+  shows a warning.
 
 ### Examples
 

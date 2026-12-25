@@ -30,6 +30,11 @@ on:
         required: false
         type: number
         default: 40
+      dockerfile_prefix:
+        description: Dockerfile path without the .<target_os> suffix
+        required: false
+        type: string
+        default: ci/Dockerfile
     secrets:
       ghcr_token:
         description: GitHub token for GHCR access
@@ -47,6 +52,7 @@ jobs:
       TARGET_OS:  ${{ inputs.target_os }}
       OS_VERSION: ${{ inputs.target_os_version || 22.04 }}
       SKIP_UNITTESTS: ${{ github.event_name != 'pull_request' && '1' || inputs.skip_unittests }}
+      DOCKERFILE_PREFIX: ${{ inputs.dockerfile_prefix }}
     steps:
       - name: Maximize disk space
         uses: $/.github/actions/maximize-disk-space
@@ -67,6 +73,7 @@ jobs:
 
       # Login to GitHub Container Registry for local PRs OR push
       - name: Login to GitHub Container Registry
+        continue-on-error: true
         if: >
           github.event_name == 'push' ||
           (github.event_name == 'pull_request' &&
@@ -105,12 +112,22 @@ jobs:
             --build-arg OS_VERSION \
             --build-arg SKIP_UNITTESTS \
             --tag "$IMAGE:${{ github.sha }}" \
-            -f "ci/Dockerfile.$TARGET_OS" \
+            -f "${DOCKERFILE_PREFIX}.${TARGET_OS}" \
             .
+
+      - name: Install retry
+        if: >
+          github.event_name == 'push' ||
+          (github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository)
+        uses: $/.github/actions/apt/install
+        with:
+          packages: retry
 
       # Push developer's and SHA tag image for internal PRs and pushes
       - name: Push developer's and SHA tag image
         id: push
+        continue-on-error: ${{ github.event_name != 'push' }}
         if: >
           github.event_name == 'push' ||
           (github.event_name == 'pull_request' &&
@@ -121,9 +138,14 @@ jobs:
           if [ -n "$head_ref" ]; then
             DEV_TAG="${head_ref//[!a-zA-Z0-9._-]/_}"
             docker tag  "$IMAGE:${{ github.sha }}" "$IMAGE:$DEV_TAG"
-            docker push "$IMAGE:$DEV_TAG"
+            retry -t 3 docker push "$IMAGE:$DEV_TAG"
           fi
-          docker push "$IMAGE:${{ github.sha }}"
+          retry -t 3 docker push "$IMAGE:${{ github.sha }}"
+
+      - name: Report that the image is only in the cache
+        if: steps.push.outcome == 'failure'
+        shell: bash
+        run: echo "::warning::The image was not pushed to GHCR. It is in the cache."
 
       # Save and cache only when push to GHCR did not succeed (fork PRs, unexpected failures)
       - name: Save SHA image

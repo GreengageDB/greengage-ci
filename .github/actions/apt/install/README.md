@@ -74,7 +74,7 @@ The action runs these steps in this order.
    - Fetches the GPG key from `$GREENGAGE_REPO_URL/repositories/gpg` and writes it to `/etc/apt/keyrings/greengagedb.gpg`. The step skips this if the key file already exists and is not empty.
    - Writes `/etc/apt/sources.list.d/greengagedb.list` with the repository for the Ubuntu version of the runner. The version comes from `VERSION_ID` in `/etc/os-release`.
 
-3. **APT Update.** Runs `apt-get update` with `DEBIAN_FRONTEND=noninteractive`, quiet output, and `-o Acquire::https::Verify-Peer=false`. This picks up the mirrors from step 1 and the Greengage repository from step 2.
+3. **APT Update.** Runs `apt-get update` with `DEBIAN_FRONTEND=noninteractive`, quiet output, and `-o Acquire::https::Verify-Peer=false` (only if add_greengage_repo is enabled). This picks up the mirrors from step 1 and the Greengage repository from step 2.
 
 4. **APT Install.** Runs `apt-get install -y -q` for the packages in the `packages` input. `DEBIAN_FRONTEND=noninteractive` is set.
 
@@ -93,7 +93,6 @@ deb [signed-by=/etc/apt/keyrings/greengagedb.gpg] <greengage_repo_url>/repositor
 - The action works on Linux runners with Ubuntu only.
 - The runner must be x86_64. The repository URL in the sources list includes the `x86_64` architecture.
 - Run the action one time in each job. The mirrors step adds lines to `/etc/hosts` on each run. See the mirrors action for the details.
-- The action pins the mirrors step to `CI-6638`. To pin the whole chain, pin the `uses` of this action to a full commit SHA.
 
 ## Tests
 
