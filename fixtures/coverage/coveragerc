@@ -1,0 +1,8 @@
+[run]
+branch = True
+source = /home/gpadmin/gpdb_src
+
+[paths]
+source =
+    /home/gpadmin/gpdb_src
+    /tmp/gpdb_src
