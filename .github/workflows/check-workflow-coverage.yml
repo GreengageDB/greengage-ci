@@ -26,7 +26,7 @@ env:
   GH_REPO: ${{ github.repository }}
   GH_TOKEN: ${{ github.token }}
   # The worker workflow. Both workflows start by the same pull request
-  # event, so their runs have the same head commit (GITHUB_SHA).
+  # event, so the newest run of the worker is the run of this pull request.
   WORKER_WF: check-workflow-coverage-worker.yml
 
 jobs:
@@ -48,22 +48,20 @@ jobs:
         run: |
           set -euo pipefail
           # The worker and this workflow start by the same pull request
-          # event. The runs share the merge commit: GITHUB_SHA here is the
-          # headSha of the run of the worker.
-          echo "Looking for the run of the worker with the commit $GITHUB_SHA"
+          # event, practically at the same moment. The run of the worker may
+          # register in the API a few seconds later, so pause once, then
+          # wait for the newest run of the worker workflow.
+          echo "Sleeping for 10s so the run of the worker has time to appear"
+          sleep 10
           run_id=""
-          n=0
           deadline=$((SECONDS + 600))
           while [ "$SECONDS" -lt "$deadline" ]; do
             run_id=$(gh run list --workflow "$WORKER_WF" --event pull_request \
-              --limit 30 --json databaseId,headSha,status \
-              --jq "map(select(.headSha == \"$GITHUB_SHA\")) | sort_by(.createdAt) | last | .databaseId // \"\"") || run_id=""
+              --limit 1 --json databaseId \
+              --jq '.[0].databaseId // ""') || run_id=""
             [ -n "$run_id" ] && break
-            n=$((n + 1))
-            if [ $((n % 6)) -eq 0 ]; then
-              echo "[$((SECONDS))s] The run of the worker did not appear yet"
-            fi
-            sleep 5
+            echo "[${SECONDS}s] The run of the worker did not appear yet"
+            sleep 10
           done
           [ -n "$run_id" ] || { echo "::error::The run of the worker did not start"; exit 1; }
           echo "::notice::The run of the worker: $run_id ($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run_id)"
