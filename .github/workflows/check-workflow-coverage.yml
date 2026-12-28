@@ -43,27 +43,49 @@ jobs:
       actions: read  # Required for download-artifact and job inspection
     steps:
       - name: Wait for the run of the worker
+        id: wait
         shell: bash
         run: |
           set -euo pipefail
           # The worker and this workflow start by the same pull request
           # event. The runs share the merge commit: GITHUB_SHA here is the
           # headSha of the run of the worker.
+          echo "Looking for the run of the worker with the commit $GITHUB_SHA"
           run_id=""
+          n=0
           deadline=$((SECONDS + 600))
           while [ "$SECONDS" -lt "$deadline" ]; do
             run_id=$(gh run list --workflow "$WORKER_WF" --event pull_request \
               --limit 30 --json databaseId,headSha,status \
-              --jq "map(select(.headSha == \"$GITHUB_SHA\")) | sort_by(.createdAt) | last | .databaseId // \"\"")
+              --jq "map(select(.headSha == \"$GITHUB_SHA\")) | sort_by(.createdAt) | last | .databaseId // \"\"") || run_id=""
             [ -n "$run_id" ] && break
+            n=$((n + 1))
+            if [ $((n % 6)) -eq 0 ]; then
+              echo "[$((SECONDS))s] The run of the worker did not appear yet"
+            fi
             sleep 5
           done
           [ -n "$run_id" ] || { echo "::error::The run of the worker did not start"; exit 1; }
-          echo "::notice::The run of the worker: $run_id"
+          echo "::notice::The run of the worker: $run_id ($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run_id)"
 
+          echo "Waiting for the run of the worker. This workflow runs nothing, it only reads the results."
+          started=$SECONDS
           deadline=$((SECONDS + 1800))
+          prev=""
+          n=0
           while :; do
-            [ "$(gh run view "$run_id" --json status --jq .status)" = completed ] && break
+            state=$(gh run view "$run_id" --json status,conclusion,jobs) || \
+              { echo "[$((SECONDS - started))s] The API failed, retry"; sleep 15; continue; }
+            status=$(jq -r '.status' <<<"$state")
+            info=$(jq -r '"\(.status)/\(.conclusion // "-") " + ([.jobs[] | "\(.name): \(.status)/\(.conclusion // "-")"] | join(", "))' <<<"$state")
+            n=$((n + 1))
+            # Print a line on every change of the state, and a line every
+            # two minutes, so the log shows the progress.
+            if [ "$info" != "$prev" ] || [ $((n % 8)) -eq 0 ]; then
+              echo "[$((SECONDS - started))s] worker: $info"
+              prev="$info"
+            fi
+            [ "$status" = completed ] && break
             [ "$SECONDS" -lt "$deadline" ] || { echo "::error::The run of the worker is not complete"; exit 1; }
             sleep 15
           done
@@ -75,6 +97,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          [ -n "$RUN_ID" ] || { echo "::error::The id of the run of the worker is empty"; exit 1; }
           conclusion=$(gh run view "$RUN_ID" --json conclusion --jq .conclusion)
           echo "The run of the worker: $conclusion (expected: failure)"
           jobs=$(gh api --paginate \
@@ -93,7 +116,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           run-id: ${{ steps.wait.outputs.run_id }}
-          gh-token: ${{ github.token }}
+          github-token: ${{ github.token }}
           name: coverage_all_ggdb0_dummyos_above
           path: artifacts-above
 
@@ -101,7 +124,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           run-id: ${{ steps.wait.outputs.run_id }}
-          gh-token: ${{ github.token }}
+          github-token: ${{ github.token }}
           name: coverage_all_ggdb0_dummyos_below
           path: artifacts-below
 
