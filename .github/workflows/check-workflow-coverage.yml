@@ -1,4 +1,10 @@
 # .github/workflows/check-workflow-coverage.yml
+# This workflow does not run anything. The worker workflow
+# "check-workflow-coverage-worker.yml" does all the work, and it is always
+# red by design. This workflow starts with the worker by the same pull
+# request event, it waits for the run of the worker, it reads the results
+# of the run, it makes the verdict, and it deletes the packages. It is the
+# check of the pull request, and it must be green.
 name: Check workflow coverage
 
 on:
@@ -6,6 +12,7 @@ on:
     branches: ['**']
     paths:
       - .github/workflows/check-workflow-coverage.yml
+      - .github/workflows/check-workflow-coverage-worker.yml
       - .github/workflows/greengage-reusable-coverage.yml
       - fixtures/coverage/**
 
@@ -18,164 +25,83 @@ concurrency:
 env:
   GH_REPO: ${{ github.repository }}
   GH_TOKEN: ${{ github.token }}
+  # The worker workflow. Both workflows start by the same pull request
+  # event, so their runs have the same head commit (GITHUB_SHA).
+  WORKER_WF: check-workflow-coverage-worker.yml
 
 jobs:
-  # This job builds the image. The image contains the test source.
-  image:
-    name: Build image
-    # A pull request from a fork cannot write packages to GHCR
-    if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read  # Required for checkout
-      packages: write # Required for GHCR push
-    steps:
-      - name: Git checkout
-        uses: actions/checkout@v7
-
-      - name: Login to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-
-      - name: Build and push
-        shell: bash
-        run: |
-          set -euo pipefail
-          base=ghcr.io/${GITHUB_REPOSITORY,,}/ggdb0_dummyos
-          docker build -t "$base:$GITHUB_SHA" fixtures/coverage/
-          for suffix in _above _below; do
-            docker tag "$base:$GITHUB_SHA" "$base$suffix:$GITHUB_SHA"
-            docker push "$base$suffix:$GITHUB_SHA"
-          done
-
-  # This job runs the test inside the image. The image has the source.
-  # The two scenarios use different test commands and different image names.
-  # The image is public. docker run pulls it without a login.
-  artifacts:
-    name: Create artifacts (${{ matrix.name }})
-    needs: image
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: above
-            suffix: _above
-            command: "from mycode import add, sub; add(1, 2); sub(3, 1)"
-          - name: below
-            suffix: _below
-            command: "from mycode import add; add(1, 2)"
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read # Explicit for default behavior
-      packages: read # Explicit for GHCR access clarity
-      actions: write # Required for artifact upload
-    steps:
-      - name: Generate coverage data
-        env:
-          COMMAND: ${{ matrix.command }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/behave-results" \
-                   "$GITHUB_WORKSPACE/regression-results"
-          docker run --rm \
-            -v "$GITHUB_WORKSPACE/behave-results:/out" \
-            -e COMMAND \
-            "ghcr.io/${GITHUB_REPOSITORY,,}/ggdb0_dummyos${{ matrix.suffix }}:$GITHUB_SHA" \
-            bash -c '
-              cd /home/gpadmin/gpdb_src
-              echo "$COMMAND" > /tmp/test.py
-              PYTHONPATH=/home/gpadmin/gpdb_src python3 -m coverage run \
-                --data-file=/out/coverage-data \
-                --include="*/mycode.py" \
-                /tmp/test.py
-            '
-          echo "placeholder" > "$GITHUB_WORKSPACE/regression-results/placeholder.txt"
-
-      - name: Upload behave artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: behave_test_ggdb0_dummyos${{ matrix.suffix }}_results
-          path: behave-results/
-
-      - name: Upload regression artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: regression_ggdb0_dummyos${{ matrix.suffix }}
-          path: regression-results/
-
-  # The above element: coverage 100%, threshold 50. The gate passes.
-  # The below element: coverage 75%, threshold 90. The gate fails.
-  coverage:
-    name: Coverage (${{ matrix.name }})
-    needs: artifacts
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: above
-            suffix: _above
-            threshold: 50
-          - name: below
-            suffix: _below
-            threshold: 90
-    permissions:
-      contents: read # Required by the reusable coverage workflow
-      packages: read # Required by the reusable coverage workflow
-      actions: write # Required by the reusable coverage workflow
-    uses: $/.github/workflows/greengage-reusable-coverage.yml
-    with:
-      version: 0
-      target_os: dummyos
-      target_os_version: ${{ matrix.suffix }}
-      coverage_threshold: ${{ matrix.threshold }}
-    secrets:
-      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
-
-  # needs.coverage.result is an aggregate. Read the job results from the API.
+  # The run of the worker is an aggregate: the below element fails by
+  # design. Read the job results of the run from the API and check them.
   verify:
     name: Verify
-    needs: coverage
-    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    # A pull request from a fork starts no runs of the worker
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 45
     permissions:
       contents: read # Explicit for default behavior
-      actions:  read # Required for download-artifact and job inspection
+      actions: read  # Required for download-artifact and job inspection
     steps:
-      - name: Check matrix results
+      - name: Wait for the run of the worker
         shell: bash
         run: |
           set -euo pipefail
-          jobs=$(gh api --paginate \
-            "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest" \
-            --jq '.jobs[] | select(.name | startswith("Coverage (")) | {name, conclusion}')
+          # The worker and this workflow start by the same pull request
+          # event. The runs share the merge commit: GITHUB_SHA here is the
+          # headSha of the run of the worker.
+          run_id=""
+          deadline=$((SECONDS + 600))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            run_id=$(gh run list --workflow "$WORKER_WF" --event pull_request \
+              --limit 30 --json databaseId,headSha,status \
+              --jq "map(select(.headSha == \"$GITHUB_SHA\")) | sort_by(.createdAt) | last | .databaseId // \"\"")
+            [ -n "$run_id" ] && break
+            sleep 5
+          done
+          [ -n "$run_id" ] || { echo "::error::The run of the worker did not start"; exit 1; }
+          echo "::notice::The run of the worker: $run_id"
 
+          deadline=$((SECONDS + 1800))
+          while :; do
+            [ "$(gh run view "$run_id" --json status --jq .status)" = completed ] && break
+            [ "$SECONDS" -lt "$deadline" ] || { echo "::error::The run of the worker is not complete"; exit 1; }
+            sleep 15
+          done
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+
+      - name: Check matrix results
+        env:
+          RUN_ID: ${{ steps.wait.outputs.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          conclusion=$(gh run view "$RUN_ID" --json conclusion --jq .conclusion)
+          echo "The run of the worker: $conclusion (expected: failure)"
+          jobs=$(gh api --paginate \
+            "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?filter=latest" \
+            --jq '.jobs[] | select(.name | startswith("Coverage (")) | {name, conclusion}')
           above=$(jq -r 'select(.name | contains("(above)")) | .conclusion' <<< "$jobs")
           below=$(jq -r 'select(.name | contains("(below)")) | .conclusion' <<< "$jobs")
-
           echo "above: $above"
           echo "below: $below"
-
           [ -n "$above" ] || { echo "::error::Coverage (above) job not found"; exit 1; }
           [ -n "$below" ] || { echo "::error::Coverage (below) job not found"; exit 1; }
-          [ "$above" = "success" ]
-          [ "$below" = "failure" ]
+          [ "$above" = "success" ]  # The gate accepts 100% >= 50
+          [ "$below" = "failure" ]  # The gate rejects 75% < 90. The expected failure
 
       - name: Download above artifact
         uses: actions/download-artifact@v8
         with:
+          run-id: ${{ steps.wait.outputs.run_id }}
+          gh-token: ${{ github.token }}
           name: coverage_all_ggdb0_dummyos_above
           path: artifacts-above
 
       - name: Download below artifact
         uses: actions/download-artifact@v8
         with:
+          run-id: ${{ steps.wait.outputs.run_id }}
+          gh-token: ${{ github.token }}
           name: coverage_all_ggdb0_dummyos_below
           path: artifacts-below
 
@@ -199,6 +125,7 @@ jobs:
           done
           exit $rc
 
+  # The image of this test stays in GHCR. Delete both packages.
   cleanup:
     name: Cleanup
     needs: verify
