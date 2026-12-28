@@ -93,6 +93,7 @@ jobs:
 
           cd "$COVERAGE_DATA_DIR"
           coverage combine --append \
+            --data-file=coverage-data \
             --rcfile="$RCFILE" \
             coverage-data_*
 
