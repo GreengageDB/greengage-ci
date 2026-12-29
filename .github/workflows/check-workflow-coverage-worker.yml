@@ -6,31 +6,26 @@
 # Every completed run of this workflow is red. The below scenario has
 # coverage 75% with the threshold 90%, and the quality gate must reject it.
 # This is the expected failure, it is not a bug. The main workflow
-# "Check workflow coverage" starts with this one by the same pull request
-# event, it waits for this run, and it examines the results.
+# "Check workflow coverage" starts this one by workflow_dispatch on the
+# branch of the pull request, it waits for this run, and it examines the
+# results. The runs of this workflow do not appear in the checks of the
+# pull request.
 name: Check workflow coverage (worker, has an expected failure)
 
 on:
-  pull_request:
-    branches: ['**']
-    paths:
-      - .github/workflows/check-workflow-coverage.yml
-      - .github/workflows/check-workflow-coverage-worker.yml
-      - .github/workflows/greengage-reusable-coverage.yml
-      - fixtures/coverage/**
+  # The main workflow starts this workflow. The runs do not belong to a
+  # pull request, so the checks of the pull request show only the main
+  # workflow.
+  workflow_dispatch:
 
+# No concurrency group. The runs of the worker are independent, and the
+# main workflow waits for its own run. Do not cancel them.
 permissions: {}
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
 
 jobs:
   # This job builds the image. The image contains the test source.
   image:
     name: Build image
-    # A pull request from a fork cannot write packages to GHCR
-    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
