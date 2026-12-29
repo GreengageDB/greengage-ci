@@ -66,7 +66,9 @@ jobs:
               --limit 10 --json databaseId,createdAt \
               --jq "map(select(.createdAt >= \"$started\")) | last | .databaseId // \"\"") || run_id=""
             [ -n "$run_id" ] && break
-            echo "[${SECONDS}s] The run of the worker did not appear yet"
+            echo "::group::Waiting ${SECONDS}s"
+            echo "- The run of the worker did not appear yet"
+            echo "::endgroup::"
             sleep 10
           done
           [ -n "$run_id" ] || { echo "::error::The run of the worker did not start"; exit 1; }
@@ -79,20 +81,34 @@ jobs:
           n=0
           while :; do
             state=$(gh run view "$run_id" --json status,conclusion,jobs) || \
-              { echo "[$((SECONDS - started))s] The API failed, retry"; sleep 15; continue; }
+              { echo "The API failed at $((SECONDS - started))s, retry"
+                [ "$SECONDS" -lt "$deadline" ] || { echo "::error::The run of the worker is not complete"; exit 1; }
+                sleep 15
+                continue; }
             status=$(jq -r '.status' <<<"$state")
-            info=$(jq -r '"\(.status)/\(.conclusion // "-") " + ([.jobs[] | "\(.name): \(.status)/\(.conclusion // "-")"] | join(", "))' <<<"$state")
+            # One line for the run and one line per job. A missing
+            # conclusion shows "..." instead of "/".
+            snapshot=$(jq -r '
+              "- worker: \(.status)\(if .conclusion then "/" + .conclusion else "..." end)",
+              (.jobs[] | "- \(.name): \(.status)\(if .conclusion then "/" + .conclusion else "..." end)")' <<<"$state")
             n=$((n + 1))
-            # Print a line on every change of the state, and a line every
-            # two minutes, so the log shows the progress.
-            if [ "$info" != "$prev" ] || [ $((n % 8)) -eq 0 ]; then
-              echo "[$((SECONDS - started))s] worker: $info"
-              prev="$info"
-            fi
             [ "$status" = completed ] && break
+            # Print a group on every change of the state, and a group every
+            # two minutes, so the log shows the progress. GitHub folds each
+            # group, so the log shows one line per poll.
+            if [ "$snapshot" != "$prev" ] || [ $((n % 8)) -eq 0 ]; then
+              echo "::group::Waiting $((SECONDS - started))s"
+              printf '%s\n' "$snapshot"
+              echo "::endgroup::"
+              prev="$snapshot"
+            fi
             [ "$SECONDS" -lt "$deadline" ] || { echo "::error::The run of the worker is not complete"; exit 1; }
             sleep 15
           done
+          # The final state. It stays outside the groups, so the verdict is
+          # always visible without an expand.
+          echo "The run of the worker is complete:"
+          printf '%s\n' "$snapshot"
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
 
       - name: Check matrix results
