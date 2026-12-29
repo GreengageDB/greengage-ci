@@ -1,10 +1,11 @@
 # .github/workflows/check-workflow-coverage.yml
 # This workflow does not run anything. The worker workflow
 # "check-workflow-coverage-worker.yml" does all the work, and it is always
-# red by design. This workflow starts with the worker by the same pull
-# request event, it waits for the run of the worker, it reads the results
-# of the run, it makes the verdict, and it deletes the packages. It is the
-# check of the pull request, and it must be green.
+# red by design. The worker runs by workflow_dispatch, so its runs do not
+# appear in the checks of the pull request. This workflow starts the run
+# of the worker on the branch of the pull request, it waits for the run,
+# it reads the results, it makes the verdict, and it deletes the packages.
+# It is the check of the pull request, and it must be green.
 name: Check workflow coverage
 
 on:
@@ -25,9 +26,10 @@ concurrency:
 env:
   GH_REPO: ${{ github.repository }}
   GH_TOKEN: ${{ github.token }}
-  # The worker workflow. Both workflows start by the same pull request
-  # event, so the newest run of the worker is the run of this pull request.
+  # The worker workflow. Its runs belong to no pull request.
   WORKER_WF: check-workflow-coverage-worker.yml
+  # The branch of the pull request. This workflow starts the worker on it.
+  PR_BRANCH: ${{ github.event.pull_request.head.ref }}
 
 jobs:
   # The run of the worker is an aggregate: the below element fails by
@@ -40,25 +42,29 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read # Explicit for default behavior
-      actions: read  # Required for download-artifact and job inspection
+      actions: write # Required to start the worker and to read its results
     steps:
-      - name: Wait for the run of the worker
+      - name: Start and wait for the run of the worker
         id: wait
         shell: bash
         run: |
           set -euo pipefail
-          # The worker and this workflow start by the same pull request
-          # event, practically at the same moment. The run of the worker may
-          # register in the API a few seconds later, so pause once, then
-          # wait for the newest run of the worker workflow.
-          echo "Sleeping for 10s so the run of the worker has time to appear"
+          # Start the run of the worker on the branch of this pull request.
+          # The worker runs by workflow_dispatch, so this run does not
+          # appear in the checks of the pull request.
+          echo "Sleeping for 10s"
           sleep 10
+          started=$(date -u -d "-5 seconds" +%Y-%m-%dT%H:%M:%SZ)
+          gh workflow run "$WORKER_WF" --ref "$PR_BRANCH"
+          echo "The run of the worker starts on the branch $PR_BRANCH"
+          # An older run of the worker can exist on the same branch. Compare
+          # the creation time, so this step takes only its own run.
           run_id=""
           deadline=$((SECONDS + 600))
           while [ "$SECONDS" -lt "$deadline" ]; do
-            run_id=$(gh run list --workflow "$WORKER_WF" --event pull_request \
-              --limit 1 --json databaseId \
-              --jq '.[0].databaseId // ""') || run_id=""
+            run_id=$(gh run list --workflow "$WORKER_WF" --branch "$PR_BRANCH" \
+              --limit 10 --json databaseId,createdAt \
+              --jq "map(select(.createdAt >= \"$started\")) | last | .databaseId // \"\"") || run_id=""
             [ -n "$run_id" ] && break
             echo "[${SECONDS}s] The run of the worker did not appear yet"
             sleep 10
