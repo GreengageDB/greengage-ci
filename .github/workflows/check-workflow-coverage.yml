@@ -52,9 +52,11 @@ jobs:
           # Start the run of the worker on the branch of this pull request.
           # The worker runs by workflow_dispatch, so this run does not
           # appear in the checks of the pull request.
-          echo "Sleeping for 10s"
+          # Take the timestamp before the sleep, so the new run is always
+          # created later, even with a clock skew.
+          started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          echo "Sleeping for 10s before starting the worker"
           sleep 10
-          started=$(date -u -d "-5 seconds" +%Y-%m-%dT%H:%M:%SZ)
           gh workflow run "$WORKER_WF" --ref "$PR_BRANCH"
           echo "The run of the worker starts on the branch $PR_BRANCH"
           # An older run of the worker can exist on the same branch. Compare
@@ -62,14 +64,12 @@ jobs:
           run_id=""
           deadline=$((SECONDS + 600))
           while [ "$SECONDS" -lt "$deadline" ]; do
+            sleep 10
             run_id=$(gh run list --workflow "$WORKER_WF" --branch "$PR_BRANCH" \
               --limit 10 --json databaseId,createdAt \
               --jq "map(select(.createdAt >= \"$started\")) | last | .databaseId // \"\"") || run_id=""
             [ -n "$run_id" ] && break
-            echo "::group::Waiting ${SECONDS}s"
-            echo "- The run of the worker did not appear yet"
-            echo "::endgroup::"
-            sleep 10
+            echo "- [${SECONDS}s] The run of the worker has not appeared yet"
           done
           [ -n "$run_id" ] || { echo "::error::The run of the worker did not start"; exit 1; }
           echo "::notice::The run of the worker: $run_id ($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run_id)"
@@ -81,7 +81,7 @@ jobs:
           n=0
           while :; do
             state=$(gh run view "$run_id" --json status,conclusion,jobs) || \
-              { echo "The API failed at $((SECONDS - started))s, retry"
+              { echo "The API failed at $((SECONDS - started))s, retrying in 15s"
                 [ "$SECONDS" -lt "$deadline" ] || { echo "::error::The run of the worker is not complete"; exit 1; }
                 sleep 15
                 continue; }
@@ -100,7 +100,7 @@ jobs:
             # two minutes, so the log shows the progress. GitHub folds each
             # group, so the log shows one line per poll.
             if [ "$snapshot" != "$prev" ] || [ $((n % 8)) -eq 0 ]; then
-              echo "::group::Waiting $((SECONDS - started))s"
+              echo "::group::Waiting for the run of the worker to finish ($((SECONDS - started))s)"
               printf '%s\n' "$snapshot"
               echo "::endgroup::"
               prev="$snapshot"
