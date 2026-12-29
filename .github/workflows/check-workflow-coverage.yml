@@ -86,11 +86,14 @@ jobs:
                 sleep 15
                 continue; }
             status=$(jq -r '.status' <<<"$state")
-            # One line for the run and one line per job. A missing
-            # conclusion shows "..." instead of "/".
+            # One line for the run and one line per job. gh sends an empty
+            # conclusion for a run and for a job in progress. Show "..." for
+            # a missing and for an empty conclusion. Sort the jobs by name,
+            # so the order of the lines does not depend on the API.
             snapshot=$(jq -r '
-              "- worker: \(.status)\(if .conclusion then "/" + .conclusion else "..." end)",
-              (.jobs[] | "- \(.name): \(.status)\(if .conclusion then "/" + .conclusion else "..." end)")' <<<"$state")
+              def fmt: if . == null or . == "" then "..." else "/" + . end;
+              "- worker: \(.status)\(.conclusion | fmt)",
+              (.jobs | sort_by(.name)[] | "- \(.name): \(.status)\(.conclusion | fmt)")' <<<"$state")
             n=$((n + 1))
             [ "$status" = completed ] && break
             # Print a group on every change of the state, and a group every
