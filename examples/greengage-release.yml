@@ -14,12 +14,13 @@ jobs:
         - '22.04'
         - '24.04'
     runs-on: ubuntu-24.04
+    timeout-minutes: 40 # Normal 20-25.
     permissions:
       contents: write
       actions: read
     steps:
       - name: Upload packages to release
-        uses: greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release@v45
+        uses: greengagedb/greengage-ci/.github/actions/upload-pkgs-to-release@CI-6638
         with:
           target_os:         ubuntu
           extensions:        deb ddeb

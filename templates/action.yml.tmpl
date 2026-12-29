@@ -1,0 +1,33 @@
+# .github/actions/<path>/action.yml
+name: <Action name>
+description: <One sentence: what the action does>
+
+inputs:
+  <required_input>:
+    description: <What the input sets>
+    required: true
+  <optional_input>:
+    description: <What the input sets>
+    required: false
+    default: ''
+
+outputs:
+  <output>:
+    description: <What the output contains>
+    value: ${{ steps.<step_id>.outputs.<output> }}
+
+runs:
+  using: composite
+  steps:
+    # Use "$/" for the actions of this repository, without a ref:
+    # - uses: $/.github/actions/<other_path>
+
+    - name: <Step name>
+      id: <step_id>
+      shell: bash
+      env:
+        REQUIRED_INPUT: ${{ inputs.<required_input> }}
+        OPTIONAL_INPUT: ${{ inputs.<optional_input> }}
+      run: |
+        set -u
+        echo "<output>=$REQUIRED_INPUT" >> "$GITHUB_OUTPUT"

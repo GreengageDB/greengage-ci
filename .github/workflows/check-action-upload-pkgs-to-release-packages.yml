@@ -1,0 +1,66 @@
+# .github/workflows/check-action-upload-pkgs-to-release-packages.yml
+# Fake "package build" for the upload-pkgs-to-release test.
+name: Check action upload-pkgs-to-release (packages)
+
+on:
+  push:
+    tags: ['0.00.00']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  packages:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: ubuntu22.04
+            files: >-
+              greengage0_0.00.00_amd64.deb
+              greengage0-dbgsym_0.00.00_amd64.ddeb
+              greengage0_0.00.00_amd64.changes
+              greengage0_0.00.00_amd64.build
+              greengage0_0.00.00_amd64.buildinfo
+          - target: ubuntu24.04
+            files: >-
+              greengage0_0.00.00_amd64.deb
+              greengage0-dbgsym_0.00.00_amd64.ddeb
+              greengage0_0.00.00_amd64.changes
+              greengage0_0.00.00_amd64.build
+              greengage0_0.00.00_amd64.buildinfo
+          - target: rockylinux8
+            files: greengage0-0.00.00-1.el8.x86_64.rpm
+          - target: rockylinux9
+            files: greengage0-0.00.00-1.el9.x86_64.rpm
+    steps:
+      - name: Create fake packages
+        shell: bash
+        env:
+          FILES: ${{ matrix.files }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          mkdir pkgs
+          for f in $FILES; do
+            echo "$TARGET $f $GITHUB_RUN_ID" > "pkgs/$f"
+          done
+
+      # Keeps the run unfinished so the action's wait loop is exercised
+      - name: Simulate build time
+        run: sleep 60
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Package-${{ matrix.target }}
+          path: pkgs/
+          if-no-files-found: error
+          retention-days: 1

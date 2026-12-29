@@ -1,0 +1,52 @@
+# .github/workflows/greengage-reusable-<name>.yml
+name: Greengage Reusable <Name>
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Greengage version (6 or 7)
+        required: true
+        type: string
+      target_os:
+        description: Target OS (for example, ubuntu)
+        required: true
+        type: string
+      target_os_version:
+        description: Target OS version
+        required: false
+        type: string
+        default: ''
+    secrets:
+      ghcr_token:
+        description: Token for GHCR
+        required: true
+    outputs:
+      <output>:
+        description: <What the output contains>
+        value: ${{ jobs.<job_id>.outputs.<output> }}
+
+permissions: {}
+
+jobs:
+  <job_id>:
+    name: <Job name>
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      <output>: ${{ steps.<step_id>.outputs.<output> }}
+    steps:
+      # Use "$/" for the actions of this repository, without a ref:
+      - name: <Step name>
+        uses: $/.github/actions/<path>
+
+      - name: <Step name>
+        id: <step_id>
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -u
+          echo "<output>=$VERSION" >> "$GITHUB_OUTPUT"

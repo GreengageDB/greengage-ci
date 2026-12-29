@@ -1,0 +1,237 @@
+# .github/workflows/check-action-tests-regression.yml
+name: Check action tests/regression
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - .github/actions/tests/regression/action.yml
+      - .github/workflows/check-action-tests-regression.yml
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  functional:
+    name: Functional - ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: postgres, no dump
+            image: DUMMY-REGRESS-GOOD:LOCAL
+            target_os: ubuntu
+            target_os_version: '24.04'
+            optimizer: postgres
+            dump_db: ''
+            expect_fail: false
+            expect_tar: ''
+            expected_optimizer: off
+          - name: orca, no dump
+            image: DUMMY-REGRESS-GOOD:LOCAL
+            target_os: ubuntu
+            target_os_version: '24.04'
+            optimizer: orca
+            dump_db: ''
+            expect_fail: false
+            expect_tar: ''
+            expected_optimizer: on
+          - name: postgres, dump_db=true
+            image: DUMMY-REGRESS-GOOD:LOCAL
+            target_os: ubuntu
+            target_os_version: '24.04'
+            optimizer: postgres
+            dump_db: 'true'
+            expect_fail: false
+            expect_tar: ubuntu24.04_postgres_sqldump.tar
+            expected_optimizer: off
+          - name: postgres, dump_db=false
+            image: DUMMY-REGRESS-GOOD:LOCAL
+            target_os: ubuntu
+            target_os_version: '24.04'
+            optimizer: postgres
+            dump_db: 'false'
+            expect_fail: false
+            expect_tar: ''
+            expected_optimizer: off
+          - name: postgres, empty target_os_version, dump_db=true
+            image: DUMMY-REGRESS-GOOD:LOCAL
+            target_os: ubuntu
+            target_os_version: ''
+            optimizer: postgres
+            dump_db: 'true'
+            expect_fail: false
+            expect_tar: ubuntu_postgres_sqldump.tar
+            expected_optimizer: off
+          - name: failing test, dump_db=true
+            image: DUMMY-REGRESS-BAD:LOCAL
+            target_os: ubuntu
+            target_os_version: '24.04'
+            optimizer: postgres
+            dump_db: 'true'
+            expect_fail: true
+            expect_tar: ''
+            expected_optimizer: off
+
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      - name: Build dummy images
+        shell: bash
+        run: |
+          mkdir -p dummy-context
+          cat <<'EOF' > dummy-context/ic_gpdb.bash
+          #!/bin/bash
+          set -euo pipefail
+
+          mkdir -p /logs /tmp/coverage-data /home/gpadmin/sqldump
+
+          {
+            echo "CI=${CI:-}"
+            echo "TEST_OS=${TEST_OS:-}"
+            echo "DUMP_DB=${DUMP_DB:-}"
+            echo "MAKE_TEST_COMMAND=${MAKE_TEST_COMMAND:-}"
+            echo "KERNEL_SEM=$(tr '\t' ' ' < /proc/sys/kernel/sem)"
+          } > /logs/env.txt
+
+          touch /logs/marker.log
+          touch /tmp/coverage-data/coverage.txt
+
+          if [ "${DUMP_DB:-}" = "true" ]; then
+            echo "-- dummy dump --" > /home/gpadmin/sqldump/dump.sql
+          fi
+
+          if [ "${FAIL_TEST:-}" = "1" ]; then
+            echo "simulated test failure" >&2
+            exit 1
+          fi
+          EOF
+
+          cat <<'EOF' > dummy-context/Dockerfile
+          FROM ubuntu:24.04
+          RUN mkdir -p /home/gpadmin/gpdb_src/concourse/scripts /home/gpadmin/sqldump
+          COPY ic_gpdb.bash /home/gpadmin/gpdb_src/concourse/scripts/ic_gpdb.bash
+          RUN chmod +x /home/gpadmin/gpdb_src/concourse/scripts/ic_gpdb.bash
+          EOF
+
+          docker build -t dummy-regress-good:local dummy-context
+
+          cat <<'EOF' > dummy-context/Dockerfile.bad
+          FROM dummy-regress-good:local
+          ENV FAIL_TEST=1
+          EOF
+
+          docker build -f dummy-context/Dockerfile.bad -t dummy-regress-bad:local dummy-context
+
+      - name: Prepare log directory
+        shell: bash
+        run: mkdir -p "${{ runner.temp }}/logs"
+
+      - name: Run action
+        id: regression
+        continue-on-error: true
+        uses: ./.github/actions/tests/regression
+        with:
+          image: ${{ matrix.image }}
+          target_os: ${{ matrix.target_os }}
+          target_os_version: ${{ matrix.target_os_version }}
+          optimizer: ${{ matrix.optimizer }}
+          dump_db: ${{ matrix.dump_db }}
+          log_dir: ${{ runner.temp }}/logs
+
+      - name: Verify outcome
+        shell: bash
+        env:
+          EXPECT_FAIL: ${{ matrix.expect_fail }}
+          ACTUAL: ${{ steps.regression.outcome }}
+        run: |
+          if [ "$EXPECT_FAIL" = "true" ]; then
+            if [ "$ACTUAL" != "failure" ]; then
+              echo "::error::Expected failure, got $ACTUAL"
+              exit 1
+            fi
+          else
+            if [ "$ACTUAL" != "success" ]; then
+              echo "::error::Expected success, got $ACTUAL"
+              exit 1
+            fi
+          fi
+          echo "::notice::Action outcome matches expectation."
+
+      - name: Verify container name
+        shell: bash
+        run: |
+          if ! docker ps -a --format '{{.Names}}' | grep -qx 'regress'; then
+            echo "::error::Container named 'regress' not found."
+            docker ps -a
+            exit 1
+          fi
+          echo "::notice::Container named 'regress' found."
+
+      - name: Verify container environment
+        shell: bash
+        env:
+          LOG_DIR: ${{ runner.temp }}/logs
+          EXPECT_TEST_OS: ${{ matrix.target_os }}
+          EXPECT_DUMP_DB: ${{ matrix.dump_db }}
+          EXPECT_OPTIMIZER: optimizer=${{ matrix.expected_optimizer }}
+        run: |
+          cat "$LOG_DIR/env.txt"
+          grep -qx 'CI=true' "$LOG_DIR/env.txt"
+          grep -qx "TEST_OS=${EXPECT_TEST_OS}" "$LOG_DIR/env.txt"
+          grep -qx "DUMP_DB=${EXPECT_DUMP_DB}" "$LOG_DIR/env.txt"
+          grep -q "MAKE_TEST_COMMAND=.*${EXPECT_OPTIMIZER}" "$LOG_DIR/env.txt"
+          grep -qx 'KERNEL_SEM=500 1024000 200 4096' "$LOG_DIR/env.txt"
+          echo "::notice::Container environment is correct."
+
+      - name: Verify mounts
+        shell: bash
+        env:
+          LOG_DIR: ${{ runner.temp }}/logs
+        run: |
+          test -f "$LOG_DIR/marker.log"
+          test -f coverage/coverage.txt
+          echo "::notice::Mounts are correct."
+
+      - name: Verify dump present
+        if: matrix.expect_tar != ''
+        shell: bash
+        env:
+          LOG_DIR: ${{ runner.temp }}/logs
+          EXPECT_TAR: ${{ matrix.expect_tar }}
+        run: |
+          TAR="$LOG_DIR/$EXPECT_TAR"
+          if [ ! -f "$TAR" ]; then
+            echo "::error::Expected TAR not found: $TAR"
+            ls "$LOG_DIR"
+            exit 1
+          fi
+          tar -tf "$TAR" | grep -qx 'sqldump/dump.sql'
+          tar -xOf "$TAR" sqldump/dump.sql | grep -q -- '-- dummy dump --'
+          echo "::notice::Dump TAR $EXPECT_TAR is correct."
+
+      - name: Verify dump absent
+        if: matrix.expect_tar == ''
+        shell: bash
+        env:
+          LOG_DIR: ${{ runner.temp }}/logs
+        run: |
+          if compgen -G "$LOG_DIR/*_postgres_sqldump.tar" > /dev/null; then
+            echo "::error::Unexpected dump TAR found."
+            ls "$LOG_DIR"
+            exit 1
+          fi
+          echo "::notice::No dump TAR as expected."
+
+      - name: Cleanup container
+        if: always()
+        shell: bash
+        run: docker rm -f regress || true
