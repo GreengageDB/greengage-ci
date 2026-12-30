@@ -3,7 +3,7 @@
 # The workflow runs it as root. After it, the user gpadmin can write to /logs
 # and to /home/gpadmin.
 set -euo pipefail
-id gpadmin > /dev/null 2>&1 || useradd -m -s /bin/bash gpadmin
+mkdir -p /home/gpadmin /logs
+id gpadmin > /dev/null 2>&1 || useradd -M -d /home/gpadmin -s /bin/bash gpadmin
 chown -R gpadmin:gpadmin /home/gpadmin
-mkdir -p /logs
 chmod 777 /logs
