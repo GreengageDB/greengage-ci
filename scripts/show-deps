@@ -4,6 +4,7 @@
 # Usage:
 #   scripts/show-deps <workflow|action>...
 #   scripts/show-deps --paths <workflow|action>...
+#   scripts/show-deps --files <workflow|action>...
 #   scripts/show-deps --used-by <workflow|action>...
 #   scripts/show-deps --used-by --fix <workflow|action>...
 #
@@ -12,6 +13,8 @@
 #                 Use it to build the `paths:` filter of a test workflow.
 #   --paths       same as the default, print entries in the `paths:` format.
 #                 Action entries are printed as `<dir>/**`.
+#   --files       same as the default, print only file paths, one per line.
+#                 No headers, no external or dynamic references.
 #   --used-by     reverse walk: files that use the target, transitively.
 #                 Also prints the `check-*` workflows from the result.
 #   --used-by --fix
@@ -46,11 +49,23 @@ REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 cd "$REPO_ROOT"
 
 MODE=list
+MODE_SET=0
 FIX=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --paths)   MODE=paths;   shift ;;
-    --used-by) MODE=used_by; shift ;;
+    --paths|--files|--used-by)
+      if [[ $MODE_SET -eq 1 ]]; then
+        echo "ERROR: use one mode at a time" >&2
+        exit 1
+      fi
+      case "$1" in
+        --paths)   MODE=paths ;;
+        --files)   MODE=files ;;
+        --used-by) MODE=used_by ;;
+      esac
+      MODE_SET=1
+      shift
+      ;;
     --fix)     FIX=1;        shift ;;
     --)        shift; break ;;
     --*)       echo "ERROR: unknown option '$1'" >&2; exit 1 ;;
@@ -59,7 +74,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ $# -lt 1 ]]; then
-  echo "Usage: $0 [--paths|--used-by [--fix]] <workflow|action>..." >&2
+  echo "Usage: $0 [--paths|--files|--used-by [--fix]] <workflow|action>..." >&2
   exit 1
 fi
 
@@ -309,6 +324,13 @@ for entry in "$@"; do
 done
 
 mapfile -t sorted < <(printf '%s\n' "${!VISITED[@]}" | sort)
+
+if [[ "$MODE" == files ]]; then
+  for f in "${sorted[@]}"; do
+    echo "$f"
+  done
+  exit "$RC"
+fi
 
 if [[ "$MODE" == paths ]]; then
   for f in "${sorted[@]}"; do

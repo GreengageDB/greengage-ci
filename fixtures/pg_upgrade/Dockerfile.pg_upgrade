@@ -1,0 +1,14 @@
+# fixtures/pg_upgrade/Dockerfile.pg_upgrade
+# The fake of "ci/Dockerfile.pg_upgrade" of the product. The workflow builds it
+# on the fake image "ggdb7". It does not pull the image "ggdb6": it only keeps
+# the value of the argument, so the test can examine it.
+ARG GGDB7_IMAGE=ghcr.io/greengagedb/greengage-ci/ggdb0_ubuntu_defaults:latest
+
+FROM $GGDB7_IMAGE
+ARG GGDB6_IMAGE=ghcr.io/greengagedb/greengage/ggdb6_ubuntu_defaults:latest
+ENV GGDB6_IMAGE=$GGDB6_IMAGE
+# The default paths of the workflow, and the paths of the test that gives its own
+COPY fixtures/pg_upgrade/run_migration.bash /home/gpadmin/gpdb_src/ci/scripts/pg_upgrade_run_6X_to_7X_migration.bash
+COPY fixtures/pg_upgrade/run_migration.bash /home/gpadmin/custom_test.bash
+COPY fixtures/pg_upgrade/cleanup.sql /home/gpadmin/gpdb_src/src/bin/pg_upgrade/cleanup_regression_dump_from_6X.sql
+COPY fixtures/pg_upgrade/cleanup.sql /home/gpadmin/custom_cleanup.sql

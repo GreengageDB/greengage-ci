@@ -1,0 +1,9 @@
+[run]
+branch = True
+source = /home/gpadmin/gpdb_src
+data_file = coverage-data
+
+[paths]
+source =
+    /home/gpadmin/gpdb_src
+    /tmp/gpdb_src

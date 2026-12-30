@@ -1,0 +1,197 @@
+# .github/workflows/check-workflow-coverage.yml
+# This workflow does not run anything. The worker workflow
+# "check-workflow-coverage-worker.yml" does all the work, and it is always
+# red by design. The worker runs by workflow_dispatch, so its runs do not
+# appear in the checks of the pull request. This workflow starts the run
+# of the worker on the branch of the pull request, it waits for the run,
+# it reads the results, it makes the verdict, and it deletes the packages.
+# It is the check of the pull request, and it must be green.
+name: Check workflow coverage
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - .github/workflows/check-workflow-coverage.yml
+      - .github/workflows/check-workflow-coverage-worker.yml
+      - .github/workflows/greengage-reusable-coverage.yml
+      - fixtures/coverage/**
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GH_REPO: ${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+  # The worker workflow. Its runs belong to no pull request.
+  WORKER_WF: check-workflow-coverage-worker.yml
+  # The branch of the pull request. This workflow starts the worker on it.
+  PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+
+jobs:
+  # The run of the worker is an aggregate: the below element fails by
+  # design. Read the job results of the run from the API and check them.
+  verify:
+    name: Verify
+    # A pull request from a fork starts no runs of the worker
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read # Explicit for default behavior
+      actions: write # Required to start the worker and to read its results
+    steps:
+      - name: Start and wait for the run of the worker
+        id: wait
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Start the run of the worker on the branch of this pull request.
+          # The worker runs by workflow_dispatch, so this run does not
+          # appear in the checks of the pull request.
+          # Take the timestamp before the sleep, so the new run is always
+          # created later, even with a clock skew.
+          started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          echo "Sleeping for 10s before starting the worker"
+          sleep 10
+          gh workflow run "$WORKER_WF" --ref "$PR_BRANCH"
+          echo "The run of the worker starts on the branch $PR_BRANCH"
+          # An older run of the worker can exist on the same branch. Compare
+          # the creation time, so this step takes only its own run.
+          run_id=""
+          deadline=$((SECONDS + 600))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            sleep 10
+            run_id=$(gh run list --workflow "$WORKER_WF" --branch "$PR_BRANCH" \
+              --limit 10 --json databaseId,createdAt \
+              --jq "map(select(.createdAt >= \"$started\")) | last | .databaseId // \"\"") || run_id=""
+            [ -n "$run_id" ] && break
+            echo "- [${SECONDS}s] The run of the worker has not appeared yet"
+          done
+          [ -n "$run_id" ] || { echo "::error::The run of the worker did not start"; exit 1; }
+          echo "::notice::The run of the worker: $run_id ($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run_id)"
+
+          echo "Waiting for the run of the worker. This workflow runs nothing, it only reads the results."
+          started=$SECONDS
+          deadline=$((SECONDS + 1800))
+          prev=""
+          n=0
+          while :; do
+            state=$(gh run view "$run_id" --json status,conclusion,jobs) || \
+              { echo "The API failed at $((SECONDS - started))s, retrying in 15s"
+                [ "$SECONDS" -lt "$deadline" ] || { echo "::error::The run of the worker is not complete"; exit 1; }
+                sleep 15
+                continue; }
+            status=$(jq -r '.status' <<<"$state")
+            # One line for the run and one line per job. gh sends an empty
+            # conclusion for a run and for a job in progress. Show "..." for
+            # a missing and for an empty conclusion. Sort the jobs by name,
+            # so the order of the lines does not depend on the API.
+            snapshot=$(jq -r '
+              def fmt: if . == null or . == "" then "..." else "/" + . end;
+              "- worker: \(.status)\(.conclusion | fmt)",
+              (.jobs | sort_by(.name)[] | "- \(.name): \(.status)\(.conclusion | fmt)")' <<<"$state")
+            n=$((n + 1))
+            [ "$status" = completed ] && break
+            # Print a group on every change of the state, and a group every
+            # two minutes, so the log shows the progress. GitHub folds each
+            # group, so the log shows one line per poll.
+            if [ "$snapshot" != "$prev" ] || [ $((n % 8)) -eq 0 ]; then
+              echo "::group::Waiting for the run of the worker to finish ($((SECONDS - started))s)"
+              printf '%s\n' "$snapshot"
+              echo "::endgroup::"
+              prev="$snapshot"
+            fi
+            [ "$SECONDS" -lt "$deadline" ] || { echo "::error::The run of the worker is not complete"; exit 1; }
+            sleep 15
+          done
+          # The final state. It stays outside the groups, so the verdict is
+          # always visible without an expand.
+          echo "The run of the worker is complete:"
+          printf '%s\n' "$snapshot"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+
+      - name: Check matrix results
+        env:
+          RUN_ID: ${{ steps.wait.outputs.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ -n "$RUN_ID" ] || { echo "::error::The id of the run of the worker is empty"; exit 1; }
+          conclusion=$(gh run view "$RUN_ID" --json conclusion --jq .conclusion)
+          echo "The run of the worker: $conclusion (expected: failure)"
+          jobs=$(gh api --paginate \
+            "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?filter=latest" \
+            --jq '.jobs[] | select(.name | startswith("Coverage (")) | {name, conclusion}')
+          above=$(jq -r 'select(.name | contains("(above)")) | .conclusion' <<< "$jobs")
+          below=$(jq -r 'select(.name | contains("(below)")) | .conclusion' <<< "$jobs")
+          echo "above: $above"
+          echo "below: $below"
+          [ -n "$above" ] || { echo "::error::Coverage (above) job not found"; exit 1; }
+          [ -n "$below" ] || { echo "::error::Coverage (below) job not found"; exit 1; }
+          [ "$above" = "success" ]  # The gate accepts 100% >= 50
+          [ "$below" = "failure" ]  # The gate rejects 75% < 90. The expected failure
+
+      - name: Download above artifact
+        uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ steps.wait.outputs.run_id }}
+          github-token: ${{ github.token }}
+          name: coverage_all_ggdb0_dummyos_above
+          path: artifacts-above
+
+      - name: Download below artifact
+        uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ steps.wait.outputs.run_id }}
+          github-token: ${{ github.token }}
+          name: coverage_all_ggdb0_dummyos_below
+          path: artifacts-below
+
+      - name: Verify artifacts
+        shell: bash
+        run: |
+          set -uo pipefail
+          rc=0
+          check() {
+            if [ -f "$1" ]; then
+              echo "::notice::$2: found"
+            else
+              echo "::error::$2: missing"
+              rc=1
+            fi
+          }
+          # upload-artifact strips the common parent coverage-combined/
+          for suffix in above below; do
+            check "artifacts-$suffix/coverage-html/index.html" "HTML report ($suffix)"
+            check "artifacts-$suffix/coverage-data" "Coverage data ($suffix)"
+          done
+          exit $rc
+
+  # The image of this test stays in GHCR. Delete both packages.
+  cleanup:
+    name: Cleanup
+    needs: verify
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read  # Explicit for default behavior
+      packages: write # Required for package deletion
+    steps:
+      - name: Delete packages
+        shell: bash
+        run: |
+          set -u
+          repo_name=${GITHUB_REPOSITORY#*/}
+          for pkg in ggdb0_dummyos_above ggdb0_dummyos_below; do
+            out=$(gh api -X DELETE \
+              "/orgs/$GITHUB_REPOSITORY_OWNER/packages/container/$repo_name%2F$pkg" 2>&1) ||
+              case $out in
+                *"Not Found"*) ;;
+                *) echo "::warning::Cannot delete $pkg: $out" ;;
+              esac
+          done

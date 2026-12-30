@@ -1,0 +1,34 @@
+# .github/workflows/check-workflow-build-worker.yml
+# It does what a repository that uses the build workflow does: it calls the
+# workflow on a push of the branch. It has no checks. The main workflow "Check
+# workflow build" pushes the branch and examines the result.
+name: Check workflow build (worker)
+
+on:
+  push:
+    branches: [ci-test-build]
+
+permissions: {}
+
+# Nothing is cancelled. The suffix "-caller" is for the linter: the group of a
+# caller must differ from the group of a called workflow.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-caller
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    permissions:
+      contents: read
+      packages: write
+      actions: write
+    uses: $/.github/workflows/greengage-reusable-build.yml
+    with:
+      version: 0
+      target_os: dummyos
+      target_os_version: '_push'
+      dockerfile_prefix: fixtures/build/Dockerfile
+    secrets:
+      # The login fails
+      ghcr_token: invalid-token

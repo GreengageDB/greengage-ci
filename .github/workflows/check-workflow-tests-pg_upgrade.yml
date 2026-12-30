@@ -1,0 +1,235 @@
+# .github/workflows/check-workflow-tests-pg_upgrade.yml
+name: Check workflow tests-pg_upgrade
+
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - .github/actions/collect-logs/action.yml
+      - .github/actions/docker/move-storage/action.yml
+      - .github/actions/maximize-disk-space/action.yml
+      - .github/actions/restore-load-image/action.yml
+      - .github/actions/sql-dump/fetch/action.yml
+      - .github/workflows/check-workflow-tests-pg_upgrade.yml
+      - .github/workflows/greengage-reusable-tests-pg_upgrade.yml
+      - fixtures/pg_upgrade/**
+      - '!fixtures/pg_upgrade/**/*.md'
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GH_REPO: ${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+
+# The workflow runs the test of the upgrade in an image that is built on the image
+# of the product. The test gives it a fake of that image. The fake test in it
+# writes what the workflow gave to it to a file, and the test examines the file.
+#
+#   OS version      the call
+#   _defaults       only the required inputs: the default paths and options
+#   _custom         the own test script, cleanup script, options, and timeouts
+#   _skip           an OS that is not ubuntu: the job must be skipped
+jobs:
+  images:
+    name: Fake image of the product
+    # A pull request from a fork cannot write packages to GHCR
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v7
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push the image
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=ghcr.io/${GITHUB_REPOSITORY,,}
+          first=$repo/ggdb0_ubuntu_defaults:$GITHUB_SHA
+          second=$repo/ggdb0_ubuntu_custom:$GITHUB_SHA
+          docker build -q -f fixtures/pg_upgrade/Dockerfile.base \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            -t "$first" fixtures/pg_upgrade > /dev/null
+          docker tag "$first" "$second"
+          docker push -q "$first" > /dev/null
+          docker push -q "$second" > /dev/null
+
+  defaults:
+    name: pg_upgrade (defaults)
+    needs: images
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+    uses: $/.github/workflows/greengage-reusable-tests-pg_upgrade.yml
+    with:
+      version: 0
+      target_os: ubuntu
+      target_os_version: '_defaults'
+      ci_dir: fixtures/pg_upgrade
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+
+  custom:
+    name: pg_upgrade (own inputs)
+    needs: images
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+    uses: $/.github/workflows/greengage-reusable-tests-pg_upgrade.yml
+    with:
+      version: 0
+      target_os: ubuntu
+      target_os_version: '_custom'
+      test_script: /home/gpadmin/custom_test.bash
+      cleanup_script: /home/gpadmin/custom_cleanup.sql
+      dump_options: --inserts --extra-float-digits=-1
+      test_timeout: 10
+      job_timeout: 30
+      ci_dir: fixtures/pg_upgrade
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+
+  not-ubuntu:
+    name: pg_upgrade (not ubuntu)
+    needs: images
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+    uses: $/.github/workflows/greengage-reusable-tests-pg_upgrade.yml
+    with:
+      version: 0
+      target_os: dummyos
+      target_os_version: '_skip'
+      ci_dir: fixtures/pg_upgrade
+    secrets:
+      ghcr_token: ${{ secrets.GITHUB_TOKEN }}
+
+  verify:
+    name: Verify
+    needs: [defaults, custom, not-ubuntu]
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+    env:
+      RESULT_DEFAULTS: ${{ needs.defaults.result }}
+      RESULT_CUSTOM: ${{ needs.custom.result }}
+    steps:
+      - name: Verify the artifacts and the results
+        shell: bash
+        run: |
+          set -uo pipefail
+          rc=0
+          err() { echo "::error::$*"; rc=1; }
+
+          [ "$RESULT_DEFAULTS" = success ] || err "The call with the defaults is $RESULT_DEFAULTS"
+          [ "$RESULT_CUSTOM" = success ]   || err "The call with the own inputs is $RESULT_CUSTOM"
+
+          # 1. The artifacts of the run
+          names=$(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '.artifacts[].name' | sort)
+          echo "The artifacts of the run:"
+          while IFS= read -r name; do echo "  $name"; done <<< "$names"
+          has_prefix() { awk -v p="$1" 'index($0, p) == 1 { found = 1 } END { exit !found }' <<< "$names"; }
+
+          for s in defaults custom; do
+            grep -qxF "pg_upgrade_ggdb0_ubuntu_$s" <<< "$names" ||
+              err "No artifact pg_upgrade_ggdb0_ubuntu_$s"
+          done
+          # The job of an other OS is skipped, so it makes nothing
+          if has_prefix pg_upgrade_ggdb0_dummyos; then err "The skipped job made an artifact"; fi
+
+          # 2. What the fake test got from the workflow, and the archives of collect-logs
+          # check_result <case> <test script> <cleanup script> <dump options>
+          check_result() {
+            local s="$1" dir="art/$1" line
+            if ! gh run download "$GITHUB_RUN_ID" --name "pg_upgrade_ggdb0_ubuntu_$s" --dir "$dir"; then
+              err "Cannot download the artifact pg_upgrade_ggdb0_ubuntu_$s"
+              return
+            fi
+
+            for line in \
+              "SCRIPT=$2" "USER=gpadmin" "SQL_SCHEMA=/dump.sql" "SQL_SCHEMA_HAS_DATA=yes" \
+              "CLEANUP_SCRIPT=$3" "CLEANUP_EXISTS=yes" "DUMP_OPTIONS=$4" \
+              "GGDB6_IMAGE=ghcr.io/greengagedb/greengage/ggdb6_ubuntu_$s:latest" "BASE=base"; do
+              grep -qxF -- "$line" "$dir/result.txt" || err "$s: result.txt has no line: $line"
+            done
+
+            # collect-logs creates tar archives in /logs with log_path_prefix:
+            # pg_upgrade_ggdb0_ubuntu_<case>_logs_<name>.tar
+            compgen -G "$dir/pg_upgrade_ggdb0_ubuntu_${s}_logs_*.tar" > /dev/null ||
+              err "$s: no log archives with prefix pg_upgrade_ggdb0_ubuntu_${s}_logs_"
+            # Collect diffs and dumps runs only after a failure
+            if compgen -G "$dir/pg_upgrade_ggdb0_ubuntu_${s}_dumps_*.tar" > /dev/null; then
+              err "$s: dump archives exist: the test failed"
+            fi
+          }
+          check_result defaults \
+            /home/gpadmin/gpdb_src/ci/scripts/pg_upgrade_run_6X_to_7X_migration.bash \
+            /home/gpadmin/gpdb_src/src/bin/pg_upgrade/cleanup_regression_dump_from_6X.sql \
+            '--data-only --extra-float-digits=-3'
+          check_result custom \
+            /home/gpadmin/custom_test.bash \
+            /home/gpadmin/custom_cleanup.sql \
+            '--inserts --extra-float-digits=-1'
+
+          # 3. The job of an other OS is skipped
+          conclusions=$(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs" \
+            --jq '.jobs[] | select(.name | startswith("pg_upgrade (not ubuntu)")) | .conclusion')
+          echo "::notice::The jobs of the call with an other OS: ${conclusions:-none}"
+          if [ -z "$conclusions" ]; then
+            err "The run has no job of the call with an other OS"
+          elif grep -qv '^skipped$' <<< "$conclusions"; then
+            err "The job of an other OS is not skipped"
+          fi
+
+          [ "$rc" = 0 ] && echo "::notice::The results are correct."
+          exit $rc
+
+  cleanup:
+    name: Cleanup
+    needs: verify
+    # The token of a fork PR cannot delete packages
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      packages: write
+    steps:
+      - name: Delete the artifacts and the images
+        shell: bash
+        run: |
+          set -u
+          rc=0
+          for id in $(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts" \
+              --jq '.artifacts[].id'); do
+            gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id" || rc=1
+          done
+          for pkg in ggdb0_ubuntu_defaults ggdb0_ubuntu_custom; do
+            out=$(gh api -X DELETE \
+              "/orgs/${GH_REPO%%/*}/packages/container/${GH_REPO#*/}%2F$pkg" 2>&1) ||
+              case $out in
+                *"Not Found"*) ;;
+                *) echo "::warning::Cannot delete the package $pkg: $out" ;;
+              esac
+          done
+          exit $rc
