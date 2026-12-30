@@ -24,8 +24,9 @@ It is designed to be called from a parent CI pipeline.
      or GHCR using the
      [`restore-load-image`](/.github/actions/restore-load-image/action.yml)
      action.
-   - Checks out the `ci/` directory required to build the pg_upgrade
-     image and run the migration test.
+   - Checks out the directory given in `ci_dir`. This directory
+     contains the pg_upgrade Dockerfile and the migration test. The
+     default is `ci`.
 
 2. **Fetch SQL dump**:
 
@@ -37,11 +38,11 @@ It is designed to be called from a parent CI pipeline.
 
 3. **Build pg_upgrade image**:
 
-   - Builds `ci/Dockerfile.pg_upgrade`, passing the restored target
-     image as `GGDB7_IMAGE`. The Dockerfile layers a 6.x installation
-     (`GGDB6_IMAGE`, defaulted in the Dockerfile) on top of it, so the
-     resulting image contains both a 6.x and a 7.x Greengage
-     installation.
+   - Builds `{ci_dir}/Dockerfile.pg_upgrade`, passing the restored
+     target image as `GGDB7_IMAGE`. The Dockerfile layers a 6.x
+     installation (`GGDB6_IMAGE`, defaulted in the Dockerfile) on top
+     of it, so the resulting image contains both a 6.x and a 7.x
+     Greengage installation.
 
 4. **Run pg_upgrade**:
 
@@ -89,6 +90,7 @@ It is designed to be called from a parent CI pipeline.
 | `version` | Greengage version to upgrade to (target side of the pair) | no | `7` |
 | `target_os` | Target OS (`ubuntu` only) | no | `ubuntu` |
 | `target_os_version` | Target OS version (e.g., `24.04`) | no | `''` |
+| `ci_dir` | Directory with `Dockerfile.pg_upgrade` | no | `ci` |
 | `test_script` | Test script to execute as `gpadmin` | no | `pg_upgrade_run_6X_to_7X_migration.bash` |
 | `cleanup_script` | Cleanup script to run after loading `SQL_SCHEMA` | no | `cleanup_regression_dump_from_6X.sql` |
 | `dump_options` | `pg_dump` parameters for pre- and post-upgrade dumps | no | `--data-only --extra-float-digits=-3` |
@@ -157,6 +159,16 @@ jobs:
 - `target_os_version` is used to select the target image in the
   `Restore & Load SHA image` step and to form log and artifact names.
   Leave it empty for Ubuntu 22.04.
+
+- `ci_dir` sets the directory that `actions/checkout` restores and
+  that contains `Dockerfile.pg_upgrade`. The default is `ci`, which
+  matches the layout of the product repository. Override it to point
+  the workflow at a different directory. The check workflow
+  (`check-workflow-tests-pg_upgrade.yml`) uses
+  `ci_dir: fixtures/pg_upgrade` to test this workflow with fake images
+  and fake scripts. When you override `ci_dir`, the `COPY` paths
+  inside `Dockerfile.pg_upgrade` must be relative to the repository
+  root (the build context is `.`).
 
 - The SQL dump is always fetched from the Greengage 6.x side of the
   upgrade pair. The workflow `version` specifies the Greengage version
