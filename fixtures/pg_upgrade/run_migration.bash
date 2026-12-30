@@ -1,6 +1,11 @@
 #!/bin/bash
-# The fake of the test of the product. It writes what the workflow gave to it to
-# /logs/result.txt, and the test examines the file.
+# The fake of the test of the product. It creates the log directories for
+# collect-logs and writes what the workflow gave to it to /logs/result.txt.
+mkdir -p \
+  gpdb_src/src/bin/pg_upgrade/tmp_check/datadirs/log \
+  gpdb_src/src/bin/pg_upgrade/tmp_check/datadirs/gpAdminLogs \
+  ggdb6_src/gpAux/gpdemo/datadirs/gpAdminLogs \
+  gpAdminLogs
 {
   echo "SCRIPT=$0"
   echo "USER=$(id -un)"

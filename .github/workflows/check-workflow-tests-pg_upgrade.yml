@@ -153,28 +153,34 @@ jobs:
           for s in defaults custom; do
             grep -qxF "pg_upgrade_ggdb0_ubuntu_$s" <<< "$names" ||
               err "No artifact pg_upgrade_ggdb0_ubuntu_$s"
-            has_prefix "pg_upgrade_ggdb0_ubuntu_${s}_logs" ||
-              err "No artifact of the logs of $s (the name starts with pg_upgrade_ggdb0_ubuntu_${s}_logs)"
           done
-          # The step that collects the diffs and the dumps runs only after a failure
-          if grep -q '_dumps' <<< "$names"; then err "An artifact of the dumps exists: the test failed"; fi
           # The job of an other OS is skipped, so it makes nothing
           if has_prefix pg_upgrade_ggdb0_dummyos; then err "The skipped job made an artifact"; fi
 
-          # 2. What the fake test got from the workflow
-          # check_result <OS version> <test script> <cleanup script> <dump options>
+          # 2. What the fake test got from the workflow, and the archives of collect-logs
+          # check_result <case> <test script> <cleanup script> <dump options>
           check_result() {
-            local dir="art/$1" line
-            if ! gh run download "$GITHUB_RUN_ID" --name "pg_upgrade_ggdb0_ubuntu_$1" --dir "$dir"; then
-              err "Cannot download the artifact pg_upgrade_ggdb0_ubuntu_$1"
+            local s="$1" dir="art/$1" line
+            if ! gh run download "$GITHUB_RUN_ID" --name "pg_upgrade_ggdb0_ubuntu_$s" --dir "$dir"; then
+              err "Cannot download the artifact pg_upgrade_ggdb0_ubuntu_$s"
               return
             fi
+
             for line in \
               "SCRIPT=$2" "USER=gpadmin" "SQL_SCHEMA=/dump.sql" "SQL_SCHEMA_HAS_DATA=yes" \
               "CLEANUP_SCRIPT=$3" "CLEANUP_EXISTS=yes" "DUMP_OPTIONS=$4" \
-              "GGDB6_IMAGE=ghcr.io/greengagedb/greengage/ggdb6_ubuntu_$1:latest" "BASE=base"; do
-              grep -qxF -- "$line" "$dir/result.txt" || err "$1: result.txt has no line: $line"
+              "GGDB6_IMAGE=ghcr.io/greengagedb/greengage/ggdb6_ubuntu_$s:latest" "BASE=base"; do
+              grep -qxF -- "$line" "$dir/result.txt" || err "$s: result.txt has no line: $line"
             done
+
+            # collect-logs creates tar archives in /logs with log_path_prefix:
+            # pg_upgrade_ggdb0_ubuntu_<case>_logs_<name>.tar
+            ls -1 "$dir" | grep -q "^pg_upgrade_ggdb0_ubuntu_${s}_logs_" ||
+              err "$s: no log archives with prefix pg_upgrade_ggdb0_ubuntu_${s}_logs_"
+            # Collect diffs and dumps runs only after a failure
+            if ls -1 "$dir" | grep -q "^pg_upgrade_ggdb0_ubuntu_${s}_dumps_"; then
+              err "$s: dump archives exist: the test failed"
+            fi
           }
           check_result defaults \
             /home/gpadmin/gpdb_src/ci/scripts/pg_upgrade_run_6X_to_7X_migration.bash \
