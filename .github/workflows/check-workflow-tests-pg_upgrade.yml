@@ -175,10 +175,10 @@ jobs:
 
             # collect-logs creates tar archives in /logs with log_path_prefix:
             # pg_upgrade_ggdb0_ubuntu_<case>_logs_<name>.tar
-            ls -1 "$dir" | grep -q "^pg_upgrade_ggdb0_ubuntu_${s}_logs_" ||
+            compgen -G "$dir/pg_upgrade_ggdb0_ubuntu_${s}_logs_*.tar" > /dev/null ||
               err "$s: no log archives with prefix pg_upgrade_ggdb0_ubuntu_${s}_logs_"
             # Collect diffs and dumps runs only after a failure
-            if ls -1 "$dir" | grep -q "^pg_upgrade_ggdb0_ubuntu_${s}_dumps_"; then
+            if compgen -G "$dir/pg_upgrade_ggdb0_ubuntu_${s}_dumps_*.tar" > /dev/null; then
               err "$s: dump archives exist: the test failed"
             fi
           }
