@@ -1,0 +1,10 @@
+# fixtures/pg_upgrade/Dockerfile.base
+# The fake of the image "ggdb7" of the product. The test of the pg_upgrade
+# workflow builds it and pushes it to GHCR. It has the script that the workflow
+# runs before the test, and a marker.
+FROM ubuntu:24.04
+WORKDIR /home/gpadmin
+RUN mkdir -p gpdb_src/concourse/scripts && echo base > /home/gpadmin/BASE
+# The workflow runs the script itself, so it must be executable
+COPY setup_gpadmin_user.bash gpdb_src/concourse/scripts/setup_gpadmin_user.bash
+RUN chmod 755 gpdb_src/concourse/scripts/setup_gpadmin_user.bash
